@@ -63,6 +63,16 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack
+
+      - name: DWG parser tests
+        run: cargo test --manifest-path dwg-wasm/Cargo.toml
+
       # The MIT-licensed cache. Version 6's default is a closed-source Gradle component under
       # Gradle's Terms of Use.
       - uses: gradle/actions/setup-gradle@v6
