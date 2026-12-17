@@ -10,7 +10,7 @@ var vwDwgModule = null;
 
 function vwDwgRead(buffer) {
   if (!vwDwgModule) {
-    vwDwgModule = import("./dwg/gander_dwg.js").then(function (module) {
+    vwDwgModule = import("./gander_dwg.js").then(function (module) {
       return module.default().then(function () { return module; });
     });
   }
