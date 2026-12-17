@@ -172,6 +172,32 @@ android {
     }
 }
 
+// The DWG reader is a small Rust/WebAssembly module. Its generated files live under build/ and
+// are packaged as ordinary local assets; the APK does not need native ABI splits.
+val dwgWasmCrate = rootProject.file("dwg-wasm")
+val dwgWasmOutput = layout.buildDirectory.dir("generated/dwg-wasm")
+val buildDwgWasm = tasks.register<Exec>("buildDwgWasm") {
+    description = "Builds Gander's offline DWG reader for Android WebView."
+    inputs.files(fileTree(dwgWasmCrate) {
+        exclude("target/**")
+    })
+    outputs.dir(dwgWasmOutput)
+    doFirst {
+        dwgWasmOutput.get().asFile.mkdirs()
+    }
+    workingDir(rootProject.projectDir)
+    commandLine(
+        "wasm-pack", "build", dwgWasmCrate.absolutePath,
+        "--target", "web", "--release",
+        "--out-dir", dwgWasmOutput.get().asFile.absolutePath,
+        "--out-name", "gander_dwg"
+    )
+}
+android.sourceSets.getByName("main").assets.srcDir(dwgWasmOutput)
+tasks.named("preBuild").configure {
+    dependsOn(buildDwgWasm)
+}
+
 // Requesting nothing is the whole promise, but permissions arrive transitively: Media3 contributes
 // ACCESS_NETWORK_STATE, stripped in the manifest. Naming one permission there does not stop the next
 // dependency bump adding another, and that would surface in the store listing rather than the build.
