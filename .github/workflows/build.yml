@@ -46,6 +46,14 @@ jobs:
       - name: Generate native DWG test fixture
         run: cargo run --manifest-path dwg-wasm/Cargo.toml --example make_test_dwg -- tests/fixtures/files/native.dwg
 
+      - name: Download independent AutoCAD DWG sample
+        run: |
+          mkdir -p tests/fixtures/files
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/nextgis/dwg_samples/ff05d5a89ce123da511ed93c5fe5e6df85e02ab8/arc_2013.dwg \
+            --output tests/fixtures/files/arc_2013.dwg
+          test "$(wc -c < tests/fixtures/files/arc_2013.dwg)" -gt 1000
+
       # Including the reference screenshots, which only run on Linux: text
       # rasterises differently on macOS, so this is the one place they mean
       # anything. See tests/viewer/goldens/README.md.
