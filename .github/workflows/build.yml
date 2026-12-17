@@ -33,6 +33,19 @@ jobs:
       - name: Install
         run: pip install -r tests/viewer/requirements.txt
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack
+
+      - name: Build DWG WebAssembly module for browser tests
+        run: wasm-pack build dwg-wasm --target web --release --out-dir app/src/main/assets/viewer --out-name gander_dwg
+
+      - name: Generate native DWG test fixture
+        run: cargo run --manifest-path dwg-wasm/Cargo.toml --example make_test_dwg -- tests/fixtures/files/native.dwg
+
       # Including the reference screenshots, which only run on Linux: text
       # rasterises differently on macOS, so this is the one place they mean
       # anything. See tests/viewer/goldens/README.md.
