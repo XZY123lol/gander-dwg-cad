@@ -1,4 +1,4 @@
-use std::io::Cursor;
+use std::io::{Cursor, Error, ErrorKind, Write};
 
 use acadrust::io::dwg::dwg_reader::DwgReadOptions;
 use acadrust::{DwgReader, DxfWriter};
@@ -7,6 +7,41 @@ use wasm_bindgen::prelude::*;
 const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
 const MAX_DECOMPRESSED_BYTES: usize = 256 * 1024 * 1024;
 const MAX_OUTPUT_BYTES: usize = 128 * 1024 * 1024;
+
+struct BoundedWriter {
+    bytes: Vec<u8>,
+    limit: usize,
+    exceeded: bool,
+}
+
+impl BoundedWriter {
+    fn new(limit: usize) -> Self {
+        Self {
+            bytes: Vec::new(),
+            limit,
+            exceeded: false,
+        }
+    }
+}
+
+impl Write for BoundedWriter {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let Some(new_len) = self.bytes.len().checked_add(bytes.len()) else {
+            self.exceeded = true;
+            return Err(Error::new(ErrorKind::InvalidData, "DXF output limit exceeded"));
+        };
+        if new_len > self.limit {
+            self.exceeded = true;
+            return Err(Error::new(ErrorKind::InvalidData, "DXF output limit exceeded"));
+        }
+        self.bytes.extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
 
 fn convert(bytes: &[u8]) -> Result<String, String> {
     if bytes.is_empty() {
@@ -18,6 +53,9 @@ fn convert(bytes: &[u8]) -> Result<String, String> {
 
     let options = DwgReadOptions {
         max_decompressed_bytes: Some(MAX_DECOMPRESSED_BYTES),
+        // Gander only displays the document; retaining original DWG record bytes for a later
+        // byte-exact DWG save would waste memory and is not needed for DXF export.
+        skip_roundtrip_data: true,
         ..DwgReadOptions::default()
     };
     let mut reader = DwgReader::from_stream_with_options(Cursor::new(bytes), options);
@@ -25,14 +63,14 @@ fn convert(bytes: &[u8]) -> Result<String, String> {
         .read()
         .map_err(|error| format!("The DWG file could not be read: {error}"))?;
 
-    let output = DxfWriter::new(&document)
-        .write_to_vec()
-        .map_err(|error| format!("The drawing could not be prepared for display: {error}"))?;
-    if output.len() > MAX_OUTPUT_BYTES {
+    let mut output = BoundedWriter::new(MAX_OUTPUT_BYTES);
+    let result = DxfWriter::new(&document).write_to_writer(&mut output);
+    if output.exceeded {
         return Err("The expanded drawing is larger than Gander's 128 MiB safety limit.".to_owned());
     }
+    result.map_err(|error| format!("The drawing could not be prepared for display: {error}"))?;
 
-    String::from_utf8(output)
+    String::from_utf8(output.bytes)
         .map_err(|_| "The DWG reader produced text that Gander cannot display.".to_owned())
 }
 
@@ -61,6 +99,15 @@ mod tests {
         assert!(dxf.contains("SECTION"));
         assert!(dxf.contains("LINE"));
         assert!(dxf.contains("30"));
+    }
+
+    #[test]
+    fn bounded_writer_stops_before_exceeding_its_limit() {
+        let mut writer = BoundedWriter::new(3);
+        assert_eq!(writer.write(b"abc").unwrap(), 3);
+        assert!(writer.write(b"d").is_err());
+        assert!(writer.exceeded);
+        assert_eq!(writer.bytes, b"abc");
     }
 
     #[test]
