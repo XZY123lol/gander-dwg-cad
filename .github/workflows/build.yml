@@ -45,7 +45,10 @@ jobs:
         run: cargo install wasm-pack
 
       - name: Build DWG WebAssembly module for browser tests
-        run: wasm-pack build dwg-wasm --target web --release --out-dir app/src/main/assets/viewer --out-name gander_dwg
+        run: |
+          wasm-pack build dwg-wasm --target web --release --out-dir ../app/src/main/assets/viewer --out-name gander_dwg
+          test -s app/src/main/assets/viewer/gander_dwg.js
+          test -s app/src/main/assets/viewer/gander_dwg_bg.wasm
 
       - name: Generate native DWG test fixture
         run: cargo run --manifest-path dwg-wasm/Cargo.toml --example make_test_dwg -- tests/fixtures/files/native.dwg
