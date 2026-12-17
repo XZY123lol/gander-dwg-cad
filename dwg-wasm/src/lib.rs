@@ -72,7 +72,9 @@ fn convert(bytes: &[u8]) -> Result<String, String> {
     let mut output = BoundedWriter::new(MAX_OUTPUT_BYTES);
     let result = DxfWriter::new(&document).write_to_writer(&mut output);
     if output.exceeded {
-        return Err("The expanded drawing is larger than Gander's 128 MiB safety limit.".to_owned());
+        return Err(
+            "The expanded drawing is larger than Gander's 128 MiB safety limit.".to_owned(),
+        );
     }
     result.map_err(|error| format!("The drawing could not be prepared for display: {error}"))?;
 
