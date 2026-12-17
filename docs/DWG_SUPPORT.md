@@ -38,9 +38,10 @@ The Android build runs `wasm-pack build` and packages the generated files from
 
 The Rust crate has an in-memory round-trip test which creates a small DWG with acadrust's writer,
 then opens those bytes with the same reader entry point and checks the resulting DXF stream.
-The browser CI also generates a native DWG fixture and exercises the worker-to-canvas path in
-Chromium. Independent DWG files from CAD applications and an Android device test are still
-needed before this feature should be considered release-ready.
+The browser CI generates a native DWG fixture and exercises the worker-to-canvas path in
+Chromium. It also downloads the independently authored AutoCAD 2013 arc sample documented in
+`tests/fixtures/EXTERNAL_DWG.md` and attempts to open it through the same viewer. An Android
+device test is still needed before this feature should be considered release-ready.
 
 ## Licensing
 
