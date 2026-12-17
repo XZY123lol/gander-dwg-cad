@@ -205,11 +205,9 @@ enum class FileKind(val page: String) {
         )
 
         /**
-         * A DXF, under the types it is sent as. image/vnd.dxf is the registered one, which is
-         * also why a DXF must be caught before anything image/ goes to the picture viewer; the
-         * application/ ones are what some servers and older desktops say. Android itself names
-         * no type for a .dxf, so a file manager sends one as application/octet-stream, and it
-         * goes by its name: see the manifest.
+         * DXF and DWG, under the types file providers send them as. Their image/ types must be
+         * caught before the picture branch; Android often sends either extension as
+         * application/octet-stream, so the name remains the fallback: see the manifest.
          */
         private val drawingMimes = setOf(
             "image/vnd.dxf",
