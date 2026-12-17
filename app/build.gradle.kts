@@ -189,7 +189,7 @@ val buildDwgWasm = tasks.register<Exec>("buildDwgWasm") {
     commandLine(
         "wasm-pack", "build", dwgWasmCrate.absolutePath,
         "--target", "web", "--release",
-        "--out-dir", dwgWasmOutput.get().asFile.absolutePath,
+        "--out-dir", dwgWasmOutput.get().asFile.resolve("viewer").absolutePath,
         "--out-name", "gander_dwg"
     )
 }
