@@ -121,7 +121,7 @@ enum class FileKind(val page: String) {
         private val mdExt = setOf("md", "markdown")
         private val htmlExt = setOf("html", "htm")
         private val modelExt = setOf("stl")
-        private val drawingExt = setOf("dxf")
+        private val drawingExt = setOf("dxf", "dwg")
         private val bookExt = setOf("epub")
         private val archiveExt = setOf("zip")
         private val videoExt = setOf(
@@ -216,6 +216,11 @@ enum class FileKind(val page: String) {
             "image/x-dxf",
             "application/dxf",
             "application/x-dxf",
+            "image/vnd.dwg",
+            "application/dwg",
+            "application/x-dwg",
+            "application/acad",
+            "application/x-acad",
         )
 
         /**
