@@ -40,7 +40,7 @@ enum class FileKind(val page: String) {
     /** A 3D model, drawn with WebGL by a page of Gander's own. STL for now. */
     MODEL("model.html"),
 
-    /** A 2D CAD drawing, a DXF, drawn on a canvas by a page of Gander's own. */
+    /** A 2D CAD drawing, DXF or DWG, drawn on a canvas by a page of Gander's own. */
     DRAWING("drawing.html"),
 
     /**
