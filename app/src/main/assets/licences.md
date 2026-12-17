@@ -747,3 +747,13 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+## acadrust — Mozilla Public License 2.0
+
+The bundled WebAssembly DWG reader uses acadrust 0.6.9. Its full source license is included in
+[acadrust-MPL-2.0.txt](acadrust-MPL-2.0.txt). The DWG reader also includes code adapted from
+ACadSharp; its MIT notice is included in
+[acadrust-THIRD_PARTY_NOTICES.md](acadrust-THIRD_PARTY_NOTICES.md).
+
+Upstream source: https://github.com/hakanaktt/acadrust
