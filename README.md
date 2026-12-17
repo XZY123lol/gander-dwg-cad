@@ -9,9 +9,9 @@
 
 # Gander 🪿
 
-**Take a gander at any file.** A tiny, open source, fully offline **file viewer for Android** that opens
-PDF, Word (`.docx`), Excel, PowerPoint (`.pptx`), photos, videos, audio, Markdown, text, code
-and `.zip` archives in one app, with **zero permissions, no ads, no tracking and no internet
+**Take a gander at any file.** An open source, fully offline **file viewer for Android** that opens
+PDF, Word (`.docx`), Excel, PowerPoint (`.pptx`), photos, videos, audio, Markdown, text, code,
+CAD drawings (DXF and DWG) and `.zip` archives in one app, with **zero permissions, no ads, no tracking and no internet
 access at all**.
 
 Follow [@ArjunManiyani](https://x.com/ArjunManiyani) on X for announcements, or grab the APK from [Releases](../../releases/latest).
@@ -23,7 +23,7 @@ Follow [@ArjunManiyani](https://x.com/ArjunManiyani) on X for announcements, or 
 ![Min API](https://img.shields.io/badge/minSdk-26%20(Android%208)-brightgreen)
 
 Every phone ships with a dozen half-viewers that bounce your documents to cloud services.
-Gander is the opposite: one small APK (about 5 MB) that renders everything **on the device**.
+Gander is the opposite: one app that renders everything **on the device**.
 It cannot phone home because it does not even hold the INTERNET permission.
 
 **[arjun.maniyani.com/gander](https://arjun.maniyani.com/gander/)** &middot;
@@ -247,7 +247,8 @@ guards each constraint.
 Vendored viewer libraries and their licenses: pdf.js (Apache-2.0), JSZip (MIT),
 docx-preview (Apache-2.0), SheetJS CE (Apache-2.0), PPTXjs + divs2slides (MIT),
 jQuery 1.11 (MIT), D3 3.x + NVD3 (BSD/Apache), marked (MIT), DOMPurify
-(Apache-2.0/MPL), KaTeX (MIT, its fonts OFL-1.1). The app ships no native libraries.
+(Apache-2.0/MPL), KaTeX (MIT, its fonts OFL-1.1), and acadrust for DWG (MPL-2.0,
+with an MIT notice for ACadSharp-derived code). The app ships no native libraries.
 
 ## Roadmap
 
@@ -265,5 +266,4 @@ report is worth more.
 
 [MIT](LICENSE), Copyright (c) 2026 [Arjun Maniyani](https://arjun.maniyani.com/).
 Vendored viewer libraries keep their own licenses, listed above; all are
-permissive (MIT, Apache, BSD, MPL, and OFL-1.1 for the KaTeX fonts). The full text of every one of them ships inside
-the app, in `app/src/main/assets/licences.md`, reachable from About.
+permissive (MIT, Apache, BSD, MPL, and OFL-1.1 for the KaTeX fonts). The full license texts and third-party notices ship inside the app assets, reachable from About.
