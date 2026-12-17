@@ -28,11 +28,17 @@ impl Write for BoundedWriter {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         let Some(new_len) = self.bytes.len().checked_add(bytes.len()) else {
             self.exceeded = true;
-            return Err(Error::new(ErrorKind::InvalidData, "DXF output limit exceeded"));
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "DXF output limit exceeded",
+            ));
         };
         if new_len > self.limit {
             self.exceeded = true;
-            return Err(Error::new(ErrorKind::InvalidData, "DXF output limit exceeded"));
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "DXF output limit exceeded",
+            ));
         }
         self.bytes.extend_from_slice(bytes);
         Ok(bytes.len())
