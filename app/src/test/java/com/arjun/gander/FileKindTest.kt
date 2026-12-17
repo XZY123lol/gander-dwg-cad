@@ -269,9 +269,8 @@ class FileKindTest {
     }
 
     /**
-     * A DXF is a drawing whatever it is labelled. Its registered type is an image's, which the
-     * picture branch would take for a picture it cannot draw, and a file manager sends one as
-     * binary, since Android names no type for a .dxf. A DWG, AutoCAD's own format, is not one.
+     * DXF and DWG are drawings whatever they are labelled. Their image/ types must be caught
+     * before the picture branch, while binary/octet-stream providers rely on the extension.
      */
     @Test
     fun dxfAndDwgAreDrawingsWhateverTheyAreLabelled() {
