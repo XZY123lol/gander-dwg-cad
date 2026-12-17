@@ -65,6 +65,7 @@
 ### CAD drawings
 
 - DXF `.dxf`, saved as text
+- AutoCAD DWG `.dwg`, native binary
 
 ### Anything else
 
