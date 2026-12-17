@@ -106,7 +106,7 @@ class FileKindTest {
             "stl" to MODEL,
 
             // A CAD drawing, the file CAD programs, laser cutters and CNC machines exchange
-            "dxf" to DRAWING,
+            "dxf" to DRAWING, "dwg" to DRAWING,
 
             // A book, issue #50
             "epub" to EPUB,
@@ -132,8 +132,8 @@ class FileKindTest {
 
     /** A count, so a silently deleted table row is noticed. */
     @Test
-    fun theTableCoversOneHundredAndEightExtensions() {
-        assertThat(EXPECTED).hasSize(108)
+    fun theTableCoversOneHundredAndNineExtensions() {
+        assertThat(EXPECTED).hasSize(109)
     }
 
     /**
@@ -257,6 +257,11 @@ class FileKindTest {
             "image/x-dxf" to DRAWING,
             "application/dxf" to DRAWING,
             "application/x-dxf" to DRAWING,
+            "image/vnd.dwg" to DRAWING,
+            "application/dwg" to DRAWING,
+            "application/x-dwg" to DRAWING,
+            "application/acad" to DRAWING,
+            "application/x-acad" to DRAWING,
         )
         byMime.forEach { (mime, kind) ->
             assertThat(FileKind.detect("", mime)).isEqualTo(kind)
@@ -269,13 +274,15 @@ class FileKindTest {
      * binary, since Android names no type for a .dxf. A DWG, AutoCAD's own format, is not one.
      */
     @Test
-    fun aDxfIsADrawingWhateverItIsLabelled() {
+    fun dxfAndDwgAreDrawingsWhateverTheyAreLabelled() {
         assertThat(FileKind.detect("dxf", "application/octet-stream")).isEqualTo(DRAWING)
-        assertThat(FileKind.detect("DXF".lowercase(), "text/plain")).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("dxf", "text/plain")).isEqualTo(DRAWING)
         assertThat(FileKind.detect("", "image/vnd.dxf")).isEqualTo(DRAWING)
         assertThat(FileKind.detect("", "Image/VND.DXF")).isEqualTo(DRAWING)
-        assertThat(FileKind.detect("dwg", null)).isEqualTo(UNSUPPORTED)
-        assertThat(FileKind.detect("", "image/vnd.dwg")).isEqualTo(IMAGE_WEB)
+        assertThat(FileKind.detect("dwg", null)).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("dwg", "application/octet-stream")).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("", "image/vnd.dwg")).isEqualTo(DRAWING)
+        assertThat(FileKind.detect("", "application/acad")).isEqualTo(DRAWING)
     }
 
     /**
