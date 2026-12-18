@@ -141,9 +141,10 @@ or handed over by another app as a stream, keeps the card.
 
 **From Google Play**, which keeps it updated:
 [Gander on Google Play](https://play.google.com/store/apps/details?id=com.arjun.gander&listing=github).
-Already installed it from here? Open the listing and tap Update. Play moves your
-install over, recents and folder grants included, since both copies are signed with
-the same key.
+The Google Play listing is the original upstream Gander, not this fork. This fork uses
+a separate signing key, so Android cannot install it as an update over the Play Store
+version or the upstream GitHub APK. Keep the two builds separate (or uninstall the
+other build before switching).
 
 **From GitHub**, for phones without Google Play, or if you'd rather not use it:
 
@@ -158,7 +159,7 @@ Updating: install the new APK over the old one; recents and folder grants surviv
 **Automatic updates without a store**: with
 [Obtainium](https://github.com/ImranR98/Obtainium) installed,
 [add Gander in one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.arjun.gander%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmokshablr%2Fgander%22%2C%22author%22%3A%22mokshablr%22%2C%22name%22%3A%22Gander%22%7D),
-or add `https://github.com/mokshablr/gander` as an app source yourself. It follows the
+or add `https://github.com/XZY123lol/gander-dwg-cad` as an app source yourself. It follows the
 tagged GitHub releases here and updates Gander like a store would.
 
 **Verify before installing**: every release is signed with the same key, so you can
@@ -172,7 +173,7 @@ apksigner verify --print-certs Gander-x.y.apk
 Signing certificate SHA-256:
 
 ```
-5B:5C:F6:4A:94:23:7C:D5:F0:E0:85:76:00:38:BC:1C:EB:DF:18:DA:BA:5C:B3:EA:CA:7C:15:9F:22:A7:E2:4B
+39:48:5A:0D:DF:8E:2E:B5:41:66:70:74:95:07:5D:A6:50:19:2C:8C:91:B9:B9:71:FC:AB:95:AF:C2:18:D8:04
 ```
 
 ## How the zero-permission trick works
@@ -221,8 +222,9 @@ GANDER_KEY_PASSWORD=…
 
 The keystore is gitignored on purpose: it is a personal signing key and must
 never land in a public repo. Neither should its password, which is why the real
-one lives outside the tree. Builds signed with your own key will not update an
-install of a release from here; the official signing certificate is above.
+one lives outside the tree. Builds signed with another key will not update an install of this fork; the fork's
+release certificate is above. This fork is signed separately from the original
+Gander project and cannot update its APK.
 
 ## Architecture in one paragraph
 
