@@ -32,18 +32,43 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Cache Python packages
+        uses: actions/cache@v6
+        with:
+          path: /root/.cache/pip
+          key: ${{ runner.os }}-viewer-pip-${{ hashFiles('tests/viewer/requirements.txt') }}
+
       - name: Install
         run: |
           apt-get update
           apt-get install -y build-essential
-          pip install -r tests/viewer/requirements.txt
+          pip install --cache-dir /root/.cache/pip -r tests/viewer/requirements.txt
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Cache Rust dependencies and build output
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            dwg-wasm/target
+          key: ${{ runner.os }}-rust-stable-${{ hashFiles('dwg-wasm/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-stable-
+
+      - name: Cache wasm-pack
+        id: wasm-pack-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/wasm-pack
+          key: ${{ runner.os }}-wasm-pack-0.15.2
+
       - name: Install wasm-pack
-        run: cargo install wasm-pack
+        if: steps.wasm-pack-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-pack --version 0.15.2 --locked
 
       - name: Build DWG WebAssembly module for browser tests
         run: |
@@ -96,8 +121,27 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Cache Rust dependencies and build output
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            dwg-wasm/target
+          key: ${{ runner.os }}-rust-stable-${{ hashFiles('dwg-wasm/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-stable-
+
+      - name: Cache wasm-pack
+        id: wasm-pack-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/wasm-pack
+          key: ${{ runner.os }}-wasm-pack-0.15.2
+
       - name: Install wasm-pack
-        run: cargo install wasm-pack
+        if: steps.wasm-pack-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-pack --version 0.15.2 --locked
 
       - name: Rust formatting
         run: cargo fmt --manifest-path dwg-wasm/Cargo.toml -- --check
@@ -111,23 +155,6 @@ jobs:
         with:
           cache-provider: basic
 
-      # Ahead of the builds: a compile error or a broken assertion should be
-      # reported as such, not as a failure somewhere inside assembleRelease.
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
-
-      # The Kotlin style .editorconfig sets, so a change in another style is caught here
-      - name: Kotlin style
-        run: ./gradlew ktlintCheck
-
-      # Against app/lint-baseline.xml, so the issues already there stay visible
-      # in the report without blocking anything.
-      - name: Lint
-        run: ./gradlew lintDebug
-
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
-
       - name: Restore release signing key
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || startsWith(github.ref, 'refs/tags/')
         env:
@@ -138,12 +165,14 @@ jobs:
           printf '%s' "$GANDER_KEYSTORE_BASE64" | base64 --decode > keystore/gander.jks
           chmod 600 keystore/gander.jks
 
-      # Pull requests build unsigned; trusted main pushes and version tags use the fork key.
-      - name: Build release APK
+      # Keep the checks and both APK builds in one Gradle invocation so the
+      # daemon and configuration are reused. The signing key is restored first
+      # on trusted main pushes and version tags; pull requests remain unsigned.
+      - name: Run checks and build APKs
         env:
           ORG_GRADLE_PROJECT_GANDER_STORE_PASSWORD: ${{ secrets.GANDER_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_GANDER_KEY_PASSWORD: ${{ secrets.GANDER_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: ./gradlew testDebugUnitTest ktlintCheck lintDebug assembleDebug assembleRelease
 
       - name: Measure APK and DWG WebAssembly sizes
         run: |
