@@ -136,7 +136,8 @@ class ViewerActivityTest {
     /** The viewer page a file was given, or that it was given none and went to a native view. */
     private fun ActivityController<ViewerActivity>.pageName(): String {
         val web = webView() ?: return "a native view"
-        return shadowOf(web).lastLoadedUrl.substringAfter("viewer/").substringBefore('?')
+        val url: String? = shadowOf(web).lastLoadedUrl
+        return url?.substringAfter("viewer/")?.substringBefore('?') ?: "a loading view"
     }
 
     // ---------------------------------------------------------------
