@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-## 2.15 (2026-12-18)
-
-- **DWG drawings open offline**: a `.dwg` opens in the CAD viewer, where you can zoom and move around the drawing. This is read-only; editing and saving DWG files are not supported.
-
 - **Old PowerPoint files open**: a `.ppt`, `.pps` or `.pot` from PowerPoint 97 to 2003 opens as an
   outline, each slide's title, text and pictures in order with its speaker notes, without the
   slide's layout. A note at the top says so, with Open in another app for an app that draws the
