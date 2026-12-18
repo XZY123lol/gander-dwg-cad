@@ -1,1 +1,0 @@
-Offline DWG viewing: open .dwg drawings directly in Gander, then zoom and pan around the 2D drawing. Read-only; editing and saving DWG files are not supported.
