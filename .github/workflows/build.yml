@@ -128,28 +128,6 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
-      - name: Measure APK and DWG WebAssembly sizes
-        run: |
-          apk=$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)
-          wasm=$(find app/build/generated/dwg-wasm -name 'gander_dwg_bg.wasm' -print -quit)
-          test -s "$apk"
-          test -s "$wasm"
-          {
-            printf 'Debug APK bytes: '
-            stat -c '%s' "$apk"
-            printf 'DWG WASM raw bytes: '
-            stat -c '%s' "$wasm"
-            printf 'DWG WASM gzip-9 bytes: '
-            gzip -9 -c "$wasm" | wc -c
-            unzip -lv "$apk" | awk '$NF ~ /assets\/viewer\/gander_dwg_bg\.wasm$/ { print "DWG WASM in APK: " $0; found=1 } END { if (!found) exit 1 }'
-          } | tee "$RUNNER_TEMP/gander-size-report.txt"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: gander-size-report
-          path: ${{ runner.temp }}/gander-size-report.txt
-          retention-days: 30
-
       - name: Restore release signing key
         if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || startsWith(github.ref, 'refs/tags/')
         env:
@@ -166,6 +144,30 @@ jobs:
           ORG_GRADLE_PROJECT_GANDER_STORE_PASSWORD: ${{ secrets.GANDER_STORE_PASSWORD }}
           ORG_GRADLE_PROJECT_GANDER_KEY_PASSWORD: ${{ secrets.GANDER_KEY_PASSWORD }}
         run: ./gradlew assembleRelease
+
+      - name: Measure APK and DWG WebAssembly sizes
+        run: |
+          wasm=$(find app/build/generated/dwg-wasm -name 'gander_dwg_bg.wasm' -print -quit)
+          test -s "$wasm"
+          {
+            printf 'DWG WASM raw bytes: '
+            stat -c '%s' "$wasm"
+            printf 'DWG WASM gzip-9 bytes: '
+            gzip -9 -c "$wasm" | wc -c
+            for apk in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk; do
+              [ -f "$apk" ] || continue
+              printf '\nAPK: %s\nAPK bytes: ' "$apk"
+              stat -c '%s' "$apk"
+              unzip -lv "$apk" | awk '$NF ~ /assets\/viewer\/gander_dwg_bg\.wasm$/ { print "DWG WASM in APK: " $0; found=1 } END { if (!found) exit 1 }'
+            done
+          } | tee "$RUNNER_TEMP/gander-size-report.txt"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gander-size-report
+          path: ${{ runner.temp }}/gander-size-report.txt
+          retention-days: 30
+
 
       # Printed into the log so a tester handed the artifact link can confirm the
       # file they unzipped is the one this run produced, rather than taking it on
