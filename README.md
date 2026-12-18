@@ -3,8 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="https://play.google.com/store/apps/details?id=com.arjun.gander&listing=github"><img src="docs/play-badge.png" alt="Get it on Google Play" height="80" align="middle"></a>
-  <a href="https://trendshift.io/repositories/98260"><img src="https://trendshift.io/api/badge/repositories/98260" alt="Trendshift: GitHub Trending, #8 Repository Of The Day" width="250" height="55" align="middle"></a>
+  <a href="../../releases/latest">Download the latest APK</a> ·
+  <a href="../../actions">Build status</a>
 </p>
 
 # Gander 🪿
@@ -14,20 +14,19 @@ PDF, Word (`.docx`), Excel, PowerPoint (`.pptx`), photos, videos, audio, Markdow
 CAD drawings (DXF and DWG) and `.zip` archives in one app, with **zero permissions, no ads, no tracking and no internet
 access at all**.
 
-Follow [@ArjunManiyani](https://x.com/ArjunManiyani) on X for announcements, or grab the APK from [Releases](../../releases/latest).
+This is an independent fork of [the original Gander project](https://github.com/mokshablr/gander). Fork-specific builds and announcements are published in this repository's [Releases](../../releases/latest).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/mokshablr/gander)](../../releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/mokshablr/gander/total)](../../releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/mokshablr/gander/build.yml?branch=main)](../../actions)
+[![Release](https://img.shields.io/github/v/release/XZY123lol/gander-dwg-cad)](../../releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/XZY123lol/gander-dwg-cad/total)](../../releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/XZY123lol/gander-dwg-cad/build.yml?branch=main)](../../actions)
 ![Min API](https://img.shields.io/badge/minSdk-26%20(Android%208)-brightgreen)
 
 Every phone ships with a dozen half-viewers that bounce your documents to cloud services.
 Gander is the opposite: one app that renders everything **on the device**.
 It cannot phone home because it does not even hold the INTERNET permission.
 
-**[arjun.maniyani.com/gander](https://arjun.maniyani.com/gander/)** &middot;
-[Privacy policy](https://arjun.maniyani.com/gander/privacy.html)
+The [original project's website](https://arjun.maniyani.com/gander/) and [original privacy policy](https://arjun.maniyani.com/gander/privacy.html) describe upstream Gander, not a separate service operated by this fork.
 
 <p align="center">
   <img src="docs/demo.gif" width="300" alt="Gander demo: thumbnail recents, folder browsing, PDF, Word, Excel and Markdown viewing">
@@ -139,12 +138,7 @@ the WebView can't be updated, as on Huawei phones without Google services, PDFs 
 there directly; elsewhere the card asking for an update offers it. A PDF inside a zip,
 or handed over by another app as a stream, keeps the card.
 
-**From Google Play**, which keeps it updated:
-[Gander on Google Play](https://play.google.com/store/apps/details?id=com.arjun.gander&listing=github).
-The Google Play listing is the original upstream Gander, not this fork. This fork uses
-a separate signing key, so Android cannot install it as an update over the Play Store
-version or the upstream GitHub APK. Keep the two builds separate (or uninstall the
-other build before switching).
+**Google Play:** this fork does not have its own Google Play listing. The [Google Play version](https://play.google.com/store/apps/details?id=com.arjun.gander&listing=github) is the original upstream Gander, not this fork, and it does not include this fork's DWG changes. This fork uses a separate signing key, so Android cannot install it as an update over the Play Store version or the upstream GitHub APK. Keep the two builds separate (or uninstall the other build before switching).
 
 **From GitHub**, for phones without Google Play, or if you'd rather not use it:
 
@@ -254,15 +248,13 @@ with an MIT notice for ACadSharp-derived code). The app ships no native librarie
 
 ## Roadmap
 
-- F-Droid listing
-- iOS companion (thin QuickLook wrapper)
+- F-Droid listing (not available yet)
+- Further DWG viewer compatibility improvements
 
 ## Contributing
 
 Issues and small PRs are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
-If Gander is useful to you, a star helps other people find it. There is a
-[sponsor page](https://github.com/sponsors/mokshablr) as well, though a good bug
-report is worth more.
+If this fork is useful to you, a star helps other people find it. The original upstream author's [sponsor page](https://github.com/sponsors/mokshablr) supports the original project, not this fork.
 
 ## License
 
