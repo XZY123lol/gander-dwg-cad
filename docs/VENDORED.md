@@ -38,6 +38,7 @@ commit.
 | `pptx/pptxjs.css`, `pptx/nv.d3.min.css` | PPTXjs / NVD3 styles | see above | see above | see above |
 | `emf/browser.mjs`, `emf/browser-chunks/chunk-6M4YGIQZ.mjs`, `emf/browser-chunks/chunk-AKFBI6HO.mjs`, `emf/browser-chunks/chunk-B73K37N6.mjs`, `emf/browser-chunks/chunk-DOQZZ5LA.mjs`, `emf/browser-chunks/chunk-GB3YMP7Z.mjs`, `emf/browser-chunks/chunk-PO4H7QFT.mjs`, `emf/browser-chunks/chunk-VQRM3TC4.mjs`, `emf/browser-chunks/chunk-VSFHXEGM.mjs`, `emf/browser-chunks/svg-context-MQL34HRH.mjs`, `emf/browser-chunks/png-encoder-J4262WS7.mjs` | emf-converter (browser build, 11 of its 27 files) | 5.0.16 | Apache-2.0 | https://github.com/ChristopherVR/emf-converter |
 | `emf/LICENSE`, `emf/THIRD_PARTY_NOTICES` | emf-converter's licence and its bundled decoders' notices | 5.0.16 | see above | see above |
+| `build/generated/dwg-wasm/gander_dwg_bg.wasm` | acadrust DWG/DXF parser, compiled to WebAssembly | 0.6.9 | MPL-2.0; ACadSharp-derived DWG code under MIT | https://github.com/hakanaktt/acadrust |
 
 ## The CMap tables
 

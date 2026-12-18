@@ -175,8 +175,10 @@
     <string name="about_file_types_detail">Every format Gander opens, by kind</string>
     <string name="about_made_by">Made by Arjun Maniyani</string>
     <string name="about_made_by_url" translatable="false">arjun.maniyani.com</string>
-    <string name="about_source">Source code</string>
-    <string name="about_source_url" translatable="false">github.com/mokshablr/gander</string>
+    <string name="about_source">Fork source code</string>
+    <string name="about_source_url" translatable="false">github.com/XZY123lol/gander-dwg-cad</string>
+    <string name="about_dwg_credit">DWG support</string>
+    <string name="about_dwg_credit_detail">Implemented by ChatGPT (GPT-6)</string>
     <string name="about_licences">Open source licences</string>
     <string name="about_licences_detail">Full text for every bundled library</string>
     <string name="about_copyright" translatable="false">MIT licence. Copyright © 2026 Arjun Maniyani.</string>
@@ -286,7 +288,7 @@
     <string name="print_locked">This PDF has a password, so Android can\'t print it</string>
     <string name="print_failed">This file can\'t be printed</string>
     <string name="url_author" translatable="false">https://arjun.maniyani.com/</string>
-    <string name="url_source" translatable="false">https://github.com/mokshablr/gander</string>
+    <string name="url_source" translatable="false">https://github.com/XZY123lol/gander-dwg-cad</string>
     <string name="url_site" translatable="false">https://arjun.maniyani.com/gander/</string>
     <!-- Only reached when the Play Store app will not open the listing itself -->
     <string name="url_play_listing" translatable="false">https://play.google.com/store/apps/details?id=%1$s</string>

@@ -1,33 +1,32 @@
 <p align="center">
-  <img src="docs/social-preview.png" alt="Gander: take a gander at any file. Open source Android file viewer for PDF, DOCX, XLSX, PPTX, JPG, MP4, MP3 and Markdown. 100% offline, 5 MB APK, zero permissions, no ads or trackers.">
+  <img src="docs/social-preview.png" alt="Gander: take a gander at any file. Open source Android file viewer for PDF, DOCX, XLSX, PPTX, JPG, MP4, MP3, Markdown and CAD drawings. 100% offline, zero permissions, no ads or trackers.">
 </p>
 
 <p align="center">
-  <a href="https://play.google.com/store/apps/details?id=com.arjun.gander&listing=github"><img src="docs/play-badge.png" alt="Get it on Google Play" height="80" align="middle"></a>
-  <a href="https://trendshift.io/repositories/98260"><img src="https://trendshift.io/api/badge/repositories/98260" alt="Trendshift: GitHub Trending, #8 Repository Of The Day" width="250" height="55" align="middle"></a>
+  <a href="../../releases/latest">Download the latest APK</a> ·
+  <a href="../../actions">Build status</a>
 </p>
 
 # Gander 🪿
 
-**Take a gander at any file.** A tiny, open source, fully offline **file viewer for Android** that opens
-PDF, Word (`.docx`), Excel, PowerPoint (`.pptx`), photos, videos, audio, Markdown, text, code
-and `.zip` archives in one app, with **zero permissions, no ads, no tracking and no internet
+**Take a gander at any file.** An open source, fully offline **file viewer for Android** that opens
+PDF, Word (`.docx`), Excel, PowerPoint (`.pptx`), photos, videos, audio, Markdown, text, code,
+CAD drawings (DXF and DWG) and `.zip` archives in one app, with **zero permissions, no ads, no tracking and no internet
 access at all**.
 
-Follow [@ArjunManiyani](https://x.com/ArjunManiyani) on X for announcements, or grab the APK from [Releases](../../releases/latest).
+This is an independent fork of [the original Gander project](https://github.com/mokshablr/gander). Fork-specific builds and announcements are published in this repository's [Releases](../../releases/latest).
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/mokshablr/gander)](../../releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/mokshablr/gander/total)](../../releases)
-[![Build](https://img.shields.io/github/actions/workflow/status/mokshablr/gander/build.yml?branch=main)](../../actions)
+[![Release](https://img.shields.io/github/v/release/XZY123lol/gander-dwg-cad)](../../releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/XZY123lol/gander-dwg-cad/total)](../../releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/XZY123lol/gander-dwg-cad/build.yml?branch=main)](../../actions)
 ![Min API](https://img.shields.io/badge/minSdk-26%20(Android%208)-brightgreen)
 
 Every phone ships with a dozen half-viewers that bounce your documents to cloud services.
-Gander is the opposite: one small APK (about 5 MB) that renders everything **on the device**.
+Gander is the opposite: one app that renders everything **on the device**.
 It cannot phone home because it does not even hold the INTERNET permission.
 
-**[arjun.maniyani.com/gander](https://arjun.maniyani.com/gander/)** &middot;
-[Privacy policy](https://arjun.maniyani.com/gander/privacy.html)
+The [original project's website](https://arjun.maniyani.com/gander/) and [original privacy policy](https://arjun.maniyani.com/gander/privacy.html) describe upstream Gander, not a separate service operated by this fork.
 
 <p align="center">
   <img src="docs/demo.gif" width="300" alt="Gander demo: thumbnail recents, folder browsing, PDF, Word, Excel and Markdown viewing">
@@ -81,19 +80,18 @@ It cannot phone home because it does not even hold the INTERNET permission.
 | Text and code | `.txt` `.json` `.xml` logs, subtitles (`.srt` `.vtt`), `.m3u` playlists, `.nfo`, most source files | Text viewer |
 | Archives | `.zip` | Listed like a folder, entries opened in place |
 | 3D models | STL `.stl`, binary and text | Gander's own WebGL viewer, offline |
-| CAD drawings | DXF `.dxf`, saved as text | Gander's own viewer, offline |
+| CAD drawings | DXF `.dxf`; native binary AutoCAD DWG `.dwg` | Gander's own viewer, offline |
 
 An `.stl`, the file 3D printers take, opens as a solid you can turn with one finger and zoom
 or move with two; a double tap puts it back. Its size in millimetres is shown underneath. A
 phone can open models of up to about half a million triangles for each gigabyte of memory it
 has.
 
-A `.dxf`, the drawing CAD programs, laser cutters and CNC machines exchange, opens as the
-drawing from above, fitted to the screen: lines, arcs, curves, hatching, text, dimensions and
-blocks, in the drawing's colours. One finger moves it and two zoom; a double tap zooms in and
-back out. Its size is shown underneath, in the drawing's unit where the file gives one. 3D
-solids and pictures linked from outside the file are not drawn, and a DXF saved in binary form
-does not open yet.
+A `.dxf` or native binary `.dwg` drawing opens from above, fitted to the screen. Gander draws
+supported 2D geometry, text and blocks in the drawing's colours. One finger moves it and two
+zoom; a double tap zooms in and back out. Its size is shown underneath, in the drawing's unit
+where the file gives one. This is a viewer, not a full CAD editor: 3D solids, external references
+and unsupported entity types may not be shown.
 
 A `.zip` opens as a list laid out like a folder, and each file in it opens in the viewer it
 would get on its own, read straight out of the archive: nothing is unzipped or written to the
@@ -140,11 +138,7 @@ the WebView can't be updated, as on Huawei phones without Google services, PDFs 
 there directly; elsewhere the card asking for an update offers it. A PDF inside a zip,
 or handed over by another app as a stream, keeps the card.
 
-**From Google Play**, which keeps it updated:
-[Gander on Google Play](https://play.google.com/store/apps/details?id=com.arjun.gander&listing=github).
-Already installed it from here? Open the listing and tap Update. Play moves your
-install over, recents and folder grants included, since both copies are signed with
-the same key.
+**Google Play:** this fork does not have its own Google Play listing. The [Google Play version](https://play.google.com/store/apps/details?id=com.arjun.gander&listing=github) is the original upstream Gander, not this fork, and it does not include this fork's DWG changes. This fork uses a separate signing key, so Android cannot install it as an update over the Play Store version or the upstream GitHub APK. Keep the two builds separate (or uninstall the other build before switching).
 
 **From GitHub**, for phones without Google Play, or if you'd rather not use it:
 
@@ -158,8 +152,8 @@ Updating: install the new APK over the old one; recents and folder grants surviv
 
 **Automatic updates without a store**: with
 [Obtainium](https://github.com/ImranR98/Obtainium) installed,
-[add Gander in one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.arjun.gander%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmokshablr%2Fgander%22%2C%22author%22%3A%22mokshablr%22%2C%22name%22%3A%22Gander%22%7D),
-or add `https://github.com/mokshablr/gander` as an app source yourself. It follows the
+[add this fork in one tap](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.arjun.gander%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FXZY123lol%2Fgander-dwg-cad%22%2C%22author%22%3A%22XZY123lol%22%2C%22name%22%3A%22Gander%20DWG%20Fork%22%7D),
+or add `https://github.com/XZY123lol/gander-dwg-cad` as an app source yourself. It follows the
 tagged GitHub releases here and updates Gander like a store would.
 
 **Verify before installing**: every release is signed with the same key, so you can
@@ -173,7 +167,7 @@ apksigner verify --print-certs Gander-x.y.apk
 Signing certificate SHA-256:
 
 ```
-5B:5C:F6:4A:94:23:7C:D5:F0:E0:85:76:00:38:BC:1C:EB:DF:18:DA:BA:5C:B3:EA:CA:7C:15:9F:22:A7:E2:4B
+39:48:5A:0D:DF:8E:2E:B5:41:66:70:74:95:07:5D:A6:50:19:2C:8C:91:B9:B9:71:FC:AB:95:AF:C2:18:D8:04
 ```
 
 ## How the zero-permission trick works
@@ -191,10 +185,13 @@ subfolder of Downloads instead.
 
 ## Build from source
 
-To build it yourself you need JDK 21+ and the Android SDK (platform 36). These are
-build requirements only. The installed app runs on Android 8.0 (API 26) and up.
+To build it yourself you need JDK 21+, the Android SDK (platform 36), Rust stable with the
+`wasm32-unknown-unknown` target, and `wasm-pack`. These are build requirements only; the installed
+app runs on Android 8.0 (API 26) and up. Install the WebAssembly target and wasm-pack with:
 
 ```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack
 ./gradlew assembleDebug        # installable debug build
 ./gradlew assembleRelease      # unsigned without a keystore
 ```
@@ -219,8 +216,9 @@ GANDER_KEY_PASSWORD=…
 
 The keystore is gitignored on purpose: it is a personal signing key and must
 never land in a public repo. Neither should its password, which is why the real
-one lives outside the tree. Builds signed with your own key will not update an
-install of a release from here; the official signing certificate is above.
+one lives outside the tree. Builds signed with another key will not update an install of this fork; the fork's
+release certificate is above. This fork is signed separately from the original
+Gander project and cannot update its APK.
 
 ## Architecture in one paragraph
 
@@ -245,23 +243,21 @@ guards each constraint.
 Vendored viewer libraries and their licenses: pdf.js (Apache-2.0), JSZip (MIT),
 docx-preview (Apache-2.0), SheetJS CE (Apache-2.0), PPTXjs + divs2slides (MIT),
 jQuery 1.11 (MIT), D3 3.x + NVD3 (BSD/Apache), marked (MIT), DOMPurify
-(Apache-2.0/MPL), KaTeX (MIT, its fonts OFL-1.1). The app ships no native libraries.
+(Apache-2.0/MPL), KaTeX (MIT, its fonts OFL-1.1), and acadrust for DWG (MPL-2.0,
+with an MIT notice for ACadSharp-derived code). The app ships no native libraries.
 
 ## Roadmap
 
-- F-Droid listing
-- iOS companion (thin QuickLook wrapper)
+- F-Droid listing (not available yet)
+- Further DWG viewer compatibility improvements
 
 ## Contributing
 
 Issues and small PRs are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
-If Gander is useful to you, a star helps other people find it. There is a
-[sponsor page](https://github.com/sponsors/mokshablr) as well, though a good bug
-report is worth more.
+If this fork is useful to you, a star helps other people find it. The original upstream author's [sponsor page](https://github.com/sponsors/mokshablr) supports the original project, not this fork.
 
 ## License
 
 [MIT](LICENSE), Copyright (c) 2026 [Arjun Maniyani](https://arjun.maniyani.com/).
 Vendored viewer libraries keep their own licenses, listed above; all are
-permissive (MIT, Apache, BSD, MPL, and OFL-1.1 for the KaTeX fonts). The full text of every one of them ships inside
-the app, in `app/src/main/assets/licences.md`, reachable from About.
+permissive (MIT, Apache, BSD, MPL, and OFL-1.1 for the KaTeX fonts). The full license texts and third-party notices ship inside the app assets, reachable from About.

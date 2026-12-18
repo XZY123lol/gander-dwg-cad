@@ -118,6 +118,28 @@ def test_the_plate_opens_at_its_size_in_its_unit(viewer, page):
     assert page.text_content("#size") == "120 \u00d7 80 mm"
 
 
+def test_a_native_dwg_is_parsed_in_a_worker_and_drawn(viewer, page):
+    viewer("drawing.html", "native.dwg")
+    page.wait_for_function(DONE, timeout=20000)
+    assert state(page) == "drawn", card(page)
+    assert page.text_content("#size") == "30 \u00d7 40, no unit given"
+
+
+def test_an_independent_autocad_2013_dwg_opens(viewer, page):
+    viewer("drawing.html", "arc_2013.dwg")
+    page.wait_for_function(DONE, timeout=20000)
+    assert state(page) == "drawn", card(page)
+    assert int(page.get_attribute("#drawing", "data-count")) > 0
+
+
+def test_an_invalid_dwg_fails_without_breaking_the_viewer(viewer, page, made):
+    fixture = made("invalid.dwg", b"this is not a DWG file")
+    viewer("drawing.html", fixture)
+    page.wait_for_function(DONE, timeout=20000)
+    assert state(page) == "failed"
+    assert card(page)
+
+
 def test_a_screen_reader_is_told_what_the_drawing_is(viewer, page):
     open_drawing(viewer, page, "plate.dxf")
     assert page.get_attribute("#drawing", "aria-label") == "Drawing, 120 by 80 millimetres"
