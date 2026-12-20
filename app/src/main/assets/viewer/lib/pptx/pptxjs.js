@@ -962,16 +962,28 @@
                 if (!isNaN(w)) size["cx"] = String(Math.round(w * sx));
                 if (!isNaN(h)) size["cy"] = String(Math.round(h * sy));
             };
-            ["p:sp", "p:cxnSp", "p:pic", "p:graphicFrame", "p:grpSp"].forEach(function (kind) {
-                var members = node[kind];
-                if (members === undefined) return;
-                if (members.constructor !== Array) members = [members];
-                members.forEach(function (member) {
-                    if (kind == "p:graphicFrame") place(member["p:xfrm"]);
-                    else if (kind == "p:grpSp") place(getTextByPathList(member, ["p:grpSpPr", "a:xfrm"]));
-                    else place(getTextByPathList(member, ["p:spPr", "a:xfrm"]));
+            // An equation's picture is in the fallback of an AlternateContent, and an embedded
+            // object's in its frame, each placed in the group's units too
+            var placeAll = function (holder) {
+                ["p:sp", "p:cxnSp", "p:pic", "p:graphicFrame", "p:grpSp", "mc:AlternateContent"].forEach(function (kind) {
+                    var members = holder && holder[kind];
+                    if (members === undefined) return;
+                    if (members.constructor !== Array) members = [members];
+                    members.forEach(function (member) {
+                        if (kind == "mc:AlternateContent") {
+                            placeAll(member["mc:Fallback"]);
+                        } else if (kind == "p:graphicFrame") {
+                            place(member["p:xfrm"]);
+                            var data = ["a:graphic", "a:graphicData"];
+                            placeAll(getTextByPathList(member, data.concat("mc:AlternateContent", "mc:Fallback", "p:oleObj"))
+                                || getTextByPathList(member, data.concat("p:oleObj")));
+                        } else {
+                            place(getTextByPathList(member, [kind == "p:grpSp" ? "p:grpSpPr" : "p:spPr", "a:xfrm"]));
+                        }
+                    });
                 });
-            });
+            };
+            placeAll(node);
             xfrm["a:chOff"]["attrs"]["x"] = String(offX);
             xfrm["a:chOff"]["attrs"]["y"] = String(offY);
             xfrm["a:chExt"]["attrs"]["cx"] = String(extX);
@@ -8710,7 +8722,7 @@
                     // Later versions name the shape by o:spid, earlier ones by its id
                     var head = shape.slice(0, shape.indexOf(">"));
                     if (head.indexOf('o:spid="' + spid + '"') < 0 && head.indexOf(' id="' + spid + '"') < 0) continue;
-                    var relid = /<v:imagedata\b[^>]*\bo:relid="([^"]+)"/.exec(shape);
+                    var relid = /<v:imagedata\b[^<>]*\bo:relid="([^"]+)"/.exec(shape);
                     var relsFile = zip.file(vmlPath.replace(/([^\/]+)$/, "_rels/$1.rels"));
                     if (!relid || !relsFile) return "";
                     var rel = relsFile.asText().split("<Relationship ").filter(function (r) {
@@ -10440,13 +10452,22 @@
                             }
                         };
                         break;
+                    // Gander: a bar chart keeps its direction and its grouping, which upstream
+                    // left out, so that bars across and stacked bars were drawn as columns side
+                    // by side. The schema's defaults are columns side by side. Bars across list
+                    // their first category at the foot, unless the category axis, or the date
+                    // axis of a deck of dates, is reversed.
                     case "c:barChart":
                         chartData = {
                             "type": "createChart",
                             "data": {
                                 "chartID": "chart" + chartID,
                                 "chartType": "barChart",
-                                "chartData": extractChartData(plotArea[key]["c:ser"])
+                                "chartData": extractChartData(plotArea[key]["c:ser"]),
+                                "across": getTextByPathList(plotArea[key], ["c:barDir", "attrs", "val"]) === "bar",
+                                "grouping": getTextByPathList(plotArea[key], ["c:grouping", "attrs", "val"]) || "clustered",
+                                "reversed": [getTextByPathList(plotArea, ["c:catAx", "c:scaling", "c:orientation", "attrs", "val"]),
+                                    getTextByPathList(plotArea, ["c:dateAx", "c:scaling", "c:orientation", "attrs", "val"])].indexOf("maxMin") >= 0
                             }
                         };
                         break;
@@ -10519,6 +10540,45 @@
 
             chartID++;
             return result;
+        }
+
+        // Gander: a bar chart gives every series a point for each category, 0 where a cell is
+        // empty or #N/A, which nv.d3 needs to stack the series, and in the categories' order.
+        function vwWhole(series) {
+            var seen = {};
+            series.forEach(function (s) {
+                Object.keys(s.xlabels).forEach(function (x) { seen[x] = true; });
+                s.values.forEach(function (p) { seen[p.x] = true; });
+            });
+            var categories = Object.keys(seen).sort(function (a, b) { return a - b; });
+            return series.map(function (s) {
+                var cells = {};
+                s.values.forEach(function (p) { cells[p.x] = p.y; });
+                return {
+                    key: s.key,
+                    values: categories.map(function (x) { return { x: x, y: cells[x] || 0 }; }),
+                    xlabels: s.xlabels
+                };
+            });
+        }
+
+        // Gander: a bar chart stacked to 100% draws each value as its share of its category's
+        // total of absolute values, as PowerPoint does, so 3 and -1 are 75% and -25%. A
+        // category whose values add up to nothing has no bars.
+        function vwShares(series) {
+            var totals = {};
+            series.forEach(function (s) {
+                s.values.forEach(function (p) { totals[p.x] = (totals[p.x] || 0) + Math.abs(p.y); });
+            });
+            return series.map(function (s) {
+                return {
+                    key: s.key,
+                    values: s.values.map(function (p) {
+                        return { x: p.x, y: totals[p.x] === 0 ? 0 : p.y / totals[p.x] };
+                    }),
+                    xlabels: s.xlabels
+                };
+            });
         }
 
         // Gander, #86: what a pie or doughnut's slices are drawn in, from its first series.
@@ -13419,6 +13479,12 @@
             return color;
         }
 
+        // Gander: a chart's names come as the XML spells them, so "&amp;" is turned back into "&".
+        function vwChartName(name) {
+            if (typeof name !== "string" || name.indexOf("&") === -1) return name;
+            return new DOMParser().parseFromString("<a>" + name + "</a>", "text/html").body.textContent;
+        }
+
         function extractChartData(serNode) {
 
             var dataMat = new Array();
@@ -13443,18 +13509,18 @@
             } else {
                 eachElement(serNode, function (innerNode, index) {
                     var dataRow = new Array();
-                    var colName = getTextByPathList(innerNode, ["c:tx", "c:strRef", "c:strCache", "c:pt", "c:v"]) || index;
+                    var colName = vwChartName(getTextByPathList(innerNode, ["c:tx", "c:strRef", "c:strCache", "c:pt", "c:v"])) || index;
 
                     // Category (string or number)
                     var rowNames = {};
                     if (getTextByPathList(innerNode, ["c:cat", "c:strRef", "c:strCache", "c:pt"]) !== undefined) {
                         eachElement(innerNode["c:cat"]["c:strRef"]["c:strCache"]["c:pt"], function (innerNode, index) {
-                            rowNames[innerNode["attrs"]["idx"]] = innerNode["c:v"];
+                            rowNames[innerNode["attrs"]["idx"]] = vwChartName(innerNode["c:v"]);
                             return "";
                         });
                     } else if (getTextByPathList(innerNode, ["c:cat", "c:numRef", "c:numCache", "c:pt"]) !== undefined) {
                         eachElement(innerNode["c:cat"]["c:numRef"]["c:numCache"]["c:pt"], function (innerNode, index) {
-                            rowNames[innerNode["attrs"]["idx"]] = innerNode["c:v"];
+                            rowNames[innerNode["attrs"]["idx"]] = vwChartName(innerNode["c:v"]);
                             return "";
                         });
                     }
@@ -14058,9 +14124,43 @@
                     chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
                     break;
                 case "barChart":
-                    data = chartData;
-                    chart = nv.models.multiBarChart();
+                    // Gander: drawn across or up, side by side, stacked or stacked to 100% as
+                    // the deck says, without nv.d3's switch between side by side and stacked,
+                    // which no deck has. nv.d3 lists bars across from the top, so their
+                    // categories go in backwards for the first to come out at the foot.
+                    data = vwWhole(chartData);
+                    if (d.grouping === "percentStacked") data = vwShares(data);
+                    if (d.across && !d.reversed) {
+                        data = data.map(function (s) {
+                            return { key: s.key, values: s.values.slice().reverse(), xlabels: s.xlabels };
+                        });
+                    }
+                    chart = d.across ? nv.models.multiBarHorizontalChart() : nv.models.multiBarChart();
+                    chart.stacked(d.grouping === "stacked" || d.grouping === "percentStacked").showControls(false);
+                    if (d.grouping === "percentStacked") chart.yAxis.tickFormat(d3.format(".0%"));
                     chart.xAxis.tickFormat(function (d) { return chartData[0].xlabels[d] || d; });
+                    // nv.d3 leaves 60 px at the left of bars across for their names, which
+                    // a long one runs out of, so the margin is the widest name, in nv.d3's font,
+                    // but no more than half the chart. A name too long for the room left is cut
+                    // short with an ellipsis, so a narrow chart keeps its bars.
+                    if (d.across) {
+                        var ruler = document.createElement("canvas").getContext("2d");
+                        ruler.font = "400 12px Arial";
+                        var widest = Math.max.apply(null, data[0].values.map(function (p) {
+                            return ruler.measureText(chartData[0].xlabels[p.x] || p.x).width;
+                        }));
+                        var leftMargin = Math.min(Math.max(60, Math.ceil(widest) + 20), Math.floor($("#" + chartID).width() / 2));
+                        var fitName = function (name) {
+                            var text = String(name);
+                            if (ruler.measureText(text).width <= leftMargin - 20) return text;
+                            while (text.length > 1 && ruler.measureText(text + "\u2026").width > leftMargin - 20) {
+                                text = text.slice(0, -1);
+                            }
+                            return text + "\u2026";
+                        };
+                        chart.margin({ left: leftMargin });
+                        chart.xAxis.tickFormat(function (d) { return fitName(chartData[0].xlabels[d] || d); });
+                    }
                     break;
                 case "pieChart":
                 case "pie3DChart":
@@ -14071,12 +14171,8 @@
                     chart = nv.models.pieChart();
                     // Gander, #86: each slice is named by its category, where it was its
                     // number, and drawn in the deck's colours with the labels it asks for.
-                    // The names come as the XML has them, so "&amp;" is turned back into "&".
                     var names = chartData.length > 0 ? chartData[0].xlabels : {};
-                    chart.x(function (p) {
-                        return names[p.x] === undefined ? p.x
-                            : new DOMParser().parseFromString("<a>" + names[p.x] + "</a>", "text/html").body.textContent;
-                    });
+                    chart.x(function (p) { return names[p.x] === undefined ? p.x : names[p.x]; });
                     if (d.slices) {
                         var colors = d.slices.colors;
                         if (colors.length > 0 && colors.every(Boolean)) chart.color(colors);
@@ -14114,6 +14210,16 @@
             }
 
             if (chart !== null) {
+
+                // Gander: nv.d3 writes the names into the box a tapped point opens as HTML,
+                // where a deck's own name could put markup over the page
+                [chart.tooltip, chart.interactiveLayer && chart.interactiveLayer.tooltip].forEach(function (box) {
+                    if (!box) return;
+                    ["keyFormatter", "headerFormatter"].forEach(function (part) {
+                        var written = box[part]();
+                        box[part](function (name, i) { return escapeHtml(String(written(name, i))); });
+                    });
+                });
 
                 d3.select("#" + chartID)
                     .append("svg")

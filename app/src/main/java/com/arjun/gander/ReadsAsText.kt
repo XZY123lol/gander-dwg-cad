@@ -1,6 +1,8 @@
 package com.arjun.gander
 
 import java.io.InputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /** How much of a file is read to tell whether it is text, which is what git reads to tell. */
 private const val TEXT_HEAD_BYTES = 8000
@@ -13,13 +15,59 @@ private const val MARK_FE = 0xFE.toByte()
 private val BLANKS = setOf(0x20, 0x09, 0x0A, 0x0D)
 
 /**
- * Whether a file of no known format reads as text, from its first bytes. Issue #51.
+ * Where a file goes that neither its name nor its type places, from its first bytes and its
+ * [length], which is 0 or less when nobody can say.
  *
- * Text has no zero byte in it and nearly everything else has one early, which is how git and
- * most editors tell the two apart. UTF-16 is half zeros and still text, so a file that opens
- * with its byte order mark counts, since the text page reads those.
+ * WhatsApp can hand a drawing or a model over with no .dxf or .stl on its name, and both can be
+ * text, so they are looked for first (discussion #104). Anything else that reads as text opens
+ * as text (issue #51).
  */
-internal fun readsAsText(stream: InputStream): Boolean = isText(head(stream))
+internal fun unknownFileOpensAs(stream: InputStream, length: Long): FileKind {
+    val head = head(stream)
+    return when {
+        isBinaryStl(head, length) || startsAsTextStl(head) -> FileKind.MODEL
+        startsAsDxf(head) -> FileKind.DRAWING
+        isText(head) -> FileKind.TEXT
+        else -> FileKind.UNSUPPORTED
+    }
+}
+
+/**
+ * Whether a file starts as a DXF does: pairs of lines, a code and its value, the first of them
+ * opening a section once any comments, code 999, are past. A binary DXF counts too, since the
+ * drawing page says what to do with one.
+ */
+private fun startsAsDxf(head: ByteArray): Boolean {
+    val text = letters(head)
+    if (text.startsWith("AutoCAD Binary DXF")) return true
+    // Split as drawing-dxf.js splits it, or a file sent there could get its error instead
+    val pairs = text.splitToSequence('\n').map { it.trim() }.chunked(2).dropWhile { it[0] == "999" }
+    val (section, name) = pairs.take(2).toList().takeIf { it.size == 2 } ?: return false
+    return section == listOf("0", "SECTION") && name[0] == "2"
+}
+
+/** A binary STL's header, its triangle count included, and what each triangle takes. */
+private const val STL_HEADER_BYTES = 84
+private const val STL_TRIANGLE_BYTES = 50L
+
+/**
+ * Whether a file is exactly as long as a binary STL with its count of triangles. Nothing else in
+ * one tells it apart: its header is free text.
+ */
+private fun isBinaryStl(head: ByteArray, length: Long): Boolean {
+    if (head.size < STL_HEADER_BYTES) return false
+    val count = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(STL_HEADER_BYTES - 4).toUInt().toLong()
+    return count > 0 && length == STL_HEADER_BYTES + STL_TRIANGLE_BYTES * count
+}
+
+/** A text STL's name line and its first facet, since plain writing can begin with "solid" too. */
+private val TEXT_STL_START = Regex("""^\s*solid\b[^\r\n]*[\r\n]\s*facet\s+normal\b""", RegexOption.IGNORE_CASE)
+
+private fun startsAsTextStl(head: ByteArray): Boolean = isText(head) && TEXT_STL_START.containsMatchIn(letters(head))
+
+/** The first bytes as letters, past a UTF-8 byte order mark. */
+private fun letters(head: ByteArray): String =
+    String(head, Charsets.ISO_8859_1).removePrefix("\u00EF\u00BB\u00BF")
 
 /**
  * Whether a .dot opens as text rather than in the prose page. Issue #58.
@@ -39,16 +87,17 @@ private fun dotReadsAsText(head: ByteArray): Boolean = isText(head) && !startsAs
  * Word can also save a document as one XML file holding every part of a .docx, and some systems
  * hand those out named .doc. The prose page would take it for a flat OpenDocument and fail, so
  * it goes to the Word page, which zips it back up. A .dot that reads as text is a Graphviz graph,
- * as [dotOpensAsText] says. A .ppt that is a zip is a .pptx under the old name, which the prose
- * page would take for an OpenDocument and fail on, so it goes to the slides. Everything else is a
- * Word or PowerPoint 97-2003 file for the prose page.
+ * as [dotOpensAsText] says, and a .pot that does is a translation template, gettext's. A .ppt
+ * that is a zip is a .pptx under the old name, which the prose page would take for an
+ * OpenDocument and fail on, so it goes to the slides. Everything else is a Word or PowerPoint
+ * 97-2003 file for the prose page.
  */
 internal fun wordFileOpensAs(stream: InputStream, ext: String): FileKind {
     val head = head(stream)
     return when {
         startsAsWordXmlPackage(head) -> FileKind.DOCX
         FileKind.isLegacyDeck(ext, null) && startsAsZip(head) -> FileKind.PPTX
-        ext == "dot" && dotReadsAsText(head) -> FileKind.TEXT
+        (ext == "dot" || ext == "pot") && dotReadsAsText(head) -> FileKind.TEXT
         else -> FileKind.PROSE
     }
 }
@@ -74,6 +123,11 @@ private fun head(stream: InputStream): ByteArray {
     return head.copyOf(filled)
 }
 
+/**
+ * Text has no zero byte in it and nearly everything else has one early, which is how git and
+ * most editors tell the two apart. UTF-16 is half zeros and still text, so a file that opens
+ * with its byte order mark counts, since the text page reads those.
+ */
 private fun isText(head: ByteArray): Boolean {
     val utf16 = head.size >= 2 &&
         ((head[0] == MARK_FF && head[1] == MARK_FE) || (head[0] == MARK_FE && head[1] == MARK_FF))
