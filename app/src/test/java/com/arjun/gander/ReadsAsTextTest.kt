@@ -1,14 +1,18 @@
 package com.arjun.gander
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 import org.junit.Test
 
-/** Whether a file of no known format reads as text, which decides if it opens as text. Issue #51. */
+/** Where a file goes by its first bytes, when its name and type don't settle it. Issue #51. */
 class ReadsAsTextTest {
 
-    private fun reads(bytes: ByteArray): Boolean = readsAsText(ByteArrayInputStream(bytes))
+    private fun unknown(bytes: ByteArray, length: Long = bytes.size.toLong()): FileKind =
+        unknownFileOpensAs(ByteArrayInputStream(bytes), length)
+
+    private fun reads(bytes: ByteArray): Boolean = unknown(bytes) == FileKind.TEXT
 
     @Test
     fun plainLettersAreText() {
@@ -68,7 +72,72 @@ class ReadsAsTextTest {
             override fun read(): Int = all.read()
             override fun read(b: ByteArray, off: Int, len: Int): Int = all.read(b, off, minOf(len, 7))
         }
-        assertThat(readsAsText(trickle)).isFalse()
+        assertThat(unknownFileOpensAs(trickle, bytes.size.toLong())).isEqualTo(FileKind.UNSUPPORTED)
+    }
+
+    /** A DXF is text too, so it has to be known for a drawing first. Discussion #104. */
+    @Test
+    fun aDxfIsADrawing() {
+        val start = "  0\nSECTION\n  2\nHEADER\n  9\n\$ACADVER\n  1\nAC1032\n"
+        val drawings = mapOf(
+            "as ezdxf writes it" to start,
+            "with Windows line endings" to start.replace("\n", "\r\n"),
+            "with comments first" to "999\nmade by a laser cutter\n999\nSECTION\n$start",
+            "with no header" to "0\nSECTION\n2\nENTITIES\n0\nENDSEC\n0\nEOF\n",
+            "after a byte order mark" to "\uFEFF$start",
+            "binary, which the drawing page has a card for" to "AutoCAD Binary DXF\r\n\u001A\u0000",
+        )
+        for ((how, text) in drawings) {
+            assertWithMessage(how).that(unknown(text.toByteArray())).isEqualTo(FileKind.DRAWING)
+        }
+    }
+
+    @Test
+    fun textThatOnlyLooksLikeTheStartOfADxfIsText() {
+        val texts = listOf(
+            "0\n", "0\nSECTION\n", "0\nSECTION\n3\nHEADER\n", "0\nTABLE\n2\nLAYER\n",
+            "SECTION\n2\nHEADER\n", "999\nonly a comment\n", "1\n2\n3\n4\n",
+        )
+        for (text in texts) {
+            assertWithMessage(text).that(unknown(text.toByteArray())).isEqualTo(FileKind.TEXT)
+        }
+    }
+
+    /** Both kinds, and a binary one whose header begins as a text one does, as SolidWorks writes it. */
+    @Test
+    fun anStlIsAModel() {
+        val binary = Fixtures.bytes("bracket.stl")
+        val text = Fixtures.bytes("bracket-ascii.stl")
+        val solid = "solid bracket".toByteArray()
+        assertThat(unknown(binary)).isEqualTo(FileKind.MODEL)
+        assertThat(unknown(solid + binary.drop(solid.size))).isEqualTo(FileKind.MODEL)
+        assertThat(unknown(text)).isEqualTo(FileKind.MODEL)
+        val windows = String(text).replace("\n", "\r\n").uppercase()
+        assertThat(unknown(windows.toByteArray())).isEqualTo(FileKind.MODEL)
+        assertThat(unknown("\uFEFF${String(text)}".toByteArray())).isEqualTo(FileKind.MODEL)
+        // With no name for the solid
+        assertThat(unknown("solid\nfacet normal 0 0 1\n".toByteArray())).isEqualTo(FileKind.MODEL)
+    }
+
+    /** A binary STL is known by its length alone, so one cut short, or of no known length, is not. */
+    @Test
+    fun aFileOfAnotherLengthIsNotABinaryStl() {
+        val binary = Fixtures.bytes("bracket.stl")
+        assertThat(unknown(binary.copyOf(binary.size - 1))).isEqualTo(FileKind.UNSUPPORTED)
+        assertThat(unknown(binary, length = -1)).isEqualTo(FileKind.UNSUPPORTED)
+        assertThat(unknown(ByteArray(84))).isEqualTo(FileKind.UNSUPPORTED)
+        assertThat(unknown(binary.copyOf(83))).isEqualTo(FileKind.UNSUPPORTED)
+    }
+
+    @Test
+    fun wordsThatBeginWithSolidAreText() {
+        val texts = listOf(
+            "solid advice\nfor every day\n", "solid\n", "solidarity\nfacet normal\n",
+            "a solid bracket\nfacet normal 0 0 1\n", "solid facet normal\n",
+        )
+        for (words in texts) {
+            assertWithMessage(words).that(unknown(words.toByteArray())).isEqualTo(FileKind.TEXT)
+        }
     }
 
     private fun dotIsText(bytes: ByteArray): Boolean = dotOpensAsText(ByteArrayInputStream(bytes))
@@ -123,5 +192,13 @@ class ReadsAsTextTest {
             .isEqualTo(FileKind.PROSE)
         assertThat(opensAs("digraph G {\n  a -> b;\n}\n".toByteArray(), "dot")).isEqualTo(FileKind.TEXT)
         assertThat(opensAs("digraph G {\n  a -> b;\n}\n".toByteArray(), "doc")).isEqualTo(FileKind.PROSE)
+    }
+
+    /** A .pot is a PowerPoint template, or the text a program's translators start from. */
+    @Test
+    fun aTranslationTemplatePotOpensAsText() {
+        val strings = "msgid \"\"\nmsgstr \"\"\n\nmsgid \"Open\"\nmsgstr \"\"\n"
+        assertThat(opensAs(strings.toByteArray(), "pot")).isEqualTo(FileKind.TEXT)
+        assertThat(opensAs(Fixtures.bytes("outline.ppt"), "pot")).isEqualTo(FileKind.PROSE)
     }
 }

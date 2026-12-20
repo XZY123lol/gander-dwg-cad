@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.15 (2026-12-20)
 
+- A `.dxf` sent through WhatsApp opens as the drawing. WhatsApp can pass one on without `.dxf` on
+  its name, and Gander showed the text inside it (thanks @raunak-1703). An `.stl` that arrives
+  with neither its name nor its type opens as the model in the same way.
 - **Old PowerPoint files open**: a `.ppt`, `.pps` or `.pot` from PowerPoint 97 to 2003 opens as an
   outline, each slide's title, text and pictures in order with its speaker notes, without the
   slide's layout. A note at the top says so, with Open in another app for an app that draws the
   slides. Gander used to ask for these to be saved again as `.pptx`. A `.pptx` that was renamed
-  `.ppt` opens as the slides it is.
+  `.ppt` opens as the slides it is, and a `.pot` that is a translation template opens as text.
 - Slides draw their Windows metafile pictures, WMF and EMF, the format of many diagrams pasted
   from older programs and of formulas made with Office's old equation editor (#100, thanks
   @raunak-1703). Each was a box saying it could not be shown. On a phone whose Android System
@@ -25,6 +28,14 @@
 - Shapes in a group that was moved or resized are drawn where the group puts them, where lines
   in many older decks' designs were left out or out of place. A thin red outline that framed
   slides with grouped shapes is gone.
+- Bar charts in slides are drawn as the deck lays them out: bars running across, stacked, or
+  stacked to 100% (#106, thanks @PohpeDJH). Each was drawn as columns side by side, under a
+  switch between side by side and stacked that no deck has. A bar chart with an empty cell keeps
+  its categories in order.
+- A name with an ampersand in a slide's chart, such as "R&D", is drawn as it is, where it read
+  `R&amp;D`.
+- The box a tapped bar, point or slice opens in a slide's chart shows its names as they are. A
+  deck made to do harm could use one to put its own markup and styles over the page.
 
 ## 2.14 (2026-12-13)
 

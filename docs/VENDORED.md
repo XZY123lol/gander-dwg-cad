@@ -28,7 +28,8 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
-| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with nine changes (below) | MIT | https://github.com/meshesha/PPTXjs |
+| `build/generated/dwg-wasm/gander_dwg_bg.wasm` | acadrust DWG/DXF parser, compiled to WebAssembly | 0.6.9 | MPL-2.0; ACadSharp-derived DWG code under MIT | https://github.com/hakanaktt/acadrust |
+| `pptx/pptxjs.js` | PPTXjs | 1.21.1, with ten changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/divs2slides.js` | divs2slides (PPTXjs) | 1.3.2 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |
@@ -38,7 +39,6 @@ commit.
 | `pptx/pptxjs.css`, `pptx/nv.d3.min.css` | PPTXjs / NVD3 styles | see above | see above | see above |
 | `emf/browser.mjs`, `emf/browser-chunks/chunk-6M4YGIQZ.mjs`, `emf/browser-chunks/chunk-AKFBI6HO.mjs`, `emf/browser-chunks/chunk-B73K37N6.mjs`, `emf/browser-chunks/chunk-DOQZZ5LA.mjs`, `emf/browser-chunks/chunk-GB3YMP7Z.mjs`, `emf/browser-chunks/chunk-PO4H7QFT.mjs`, `emf/browser-chunks/chunk-VQRM3TC4.mjs`, `emf/browser-chunks/chunk-VSFHXEGM.mjs`, `emf/browser-chunks/svg-context-MQL34HRH.mjs`, `emf/browser-chunks/png-encoder-J4262WS7.mjs` | emf-converter (browser build, 11 of its 27 files) | 5.0.16 | Apache-2.0 | https://github.com/ChristopherVR/emf-converter |
 | `emf/LICENSE`, `emf/THIRD_PARTY_NOTICES` | emf-converter's licence and its bundled decoders' notices | 5.0.16 | see above | see above |
-| `build/generated/dwg-wasm/gander_dwg_bg.wasm` | acadrust DWG/DXF parser, compiled to WebAssembly | 0.6.9 | MPL-2.0; ACadSharp-derived DWG code under MIT | https://github.com/hakanaktt/acadrust |
 
 ## The CMap tables
 
@@ -256,9 +256,9 @@ an older engine's parser never reaches `window.onerror`, where its complaint wou
 error card up over the deck. Below 80 the import fails, and the pictures keep their boxes.
 `test_pptx.py` checks both.
 
-## PPTXjs's nine changes
+## PPTXjs's ten changes
 
-`pptx/pptxjs.js` is upstream's 1.21.1 with nine changes, all in `scripts/pptxjs.patch`, which
+`pptx/pptxjs.js` is upstream's 1.21.1 with ten changes, all in `scripts/pptxjs.patch`, which
 `fetch-viewer-libs.sh` applies after each fetch, stopping if upstream's file has moved under
 it. Everything else is still put right from outside, in `pptx.js`, as the package opens.
 
@@ -281,9 +281,9 @@ photos under a small JavaScript heap.
 
 The third, marked `Gander, #86`, is in how pies are drawn. Upstream drew no doughnut chart, and
 named a pie's slices by their numbers in nv.d3's own colours. A doughnut now goes to nv.d3's
-pie with its hole, and both are named by their categories, with the XML's entities turned back
-into text. `vwSlices` gives each slice the fill the deck gives it, else the theme's accents in
-turn as Office does, and the labels the chart asks for: percentages, values, names or none.
+pie with its hole, and both are named by their categories. `vwSlices` gives each slice the
+fill the deck gives it, else the theme's accents in turn as Office does, and the labels the
+chart asks for: percentages, values, names or none.
 `test_pptx.py` checks names, fills, holes and labels on `slices.pptx`.
 
 The fourth, marked `Gander:`, is in `genTextBody`. PPTXjs gathers a paragraph's runs and then
@@ -339,10 +339,29 @@ were drawn unmoved and unscaled. Decks from PowerPoint 97 keep a master's lines 
 units hundreds of times smaller than the slide's, which came out a fraction of a pixel long.
 `groupInParentSpace` takes each member's place and size into the parent's units before the
 group is drawn, and makes the group's own units those, so upstream's code is right as it is;
-text and line widths keep their sizes, as in PowerPoint. Upstream also outlined every group in
+text and line widths keep their sizes, as in PowerPoint. An equation's picture, in an
+`mc:AlternateContent`'s fallback, and an embedded object's, inside its frame, are members too.
+Upstream also outlined every group in
 red, a mark from its own testing: a dot in the corner of most slides with a group, and around
 every slide of the deck of #100, whose master groups are resized. The outline is gone.
 `test_pptx.py` checks the fifth slide of `metafiles.pptx`.
+
+The tenth, marked `Gander:`, is in `genChart` and `processSingleMsg`. Upstream read a bar
+chart's series and nothing else of it, so every bar chart was drawn as columns side by side:
+bars running across came out standing up, stacked bars side by side, and each had nv.d3's own
+switch between side by side and stacked over it, which no deck has. The chart's `c:barDir` and
+`c:grouping` now choose nv.d3's chart across or up, stacked or not. `vwWhole` gives every
+series a point for each category, 0 where a cell is empty or `#N/A`, which nv.d3 needs to stack
+them and keeps the categories in order. `vwShares` turns each value of a chart stacked to 100%
+into its share of its category's total of absolute values, so 3 and -1 are 75% and -25%. Bars
+across list their first category at the foot, as PowerPoint does, unless the category axis, or
+the date axis of a deck of dates, is reversed, and their left margin is the widest category
+name where nv.d3 leaves 60 px, but no more than half the chart; a name still too long for the room
+left is cut short with an ellipsis, so a narrow chart keeps its bars. Within a category, nv.d3
+still lists the series from the top. `vwChartName`, in `extractChartData`, turns the XML's
+entities back into text in the categories and series of every chart, the third change's pies
+among them. nv.d3 writes those names as HTML into the box a tapped point opens, so
+`processSingleMsg` escapes them there. `test_pptx.py` checks `bars.pptx`.
 
 Upstream's `js/dingbat.js` is not shipped. PPTXjs looks a Wingdings 2 or 3 bullet up in its
 global `dingbat_unicode` and throws when there is none, and many of the characters upstream's

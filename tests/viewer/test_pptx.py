@@ -847,6 +847,72 @@ def test_a_groups_members_are_placed_in_its_own_units_and_no_group_is_outlined(v
     assert outlined == 0
 
 
+def rewritten(path, changes):
+    """The zip at path with some of its parts changed: {name: function of its text}."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(path) as old, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new:
+        for name in old.namelist():
+            data = old.read(name)
+            if name in changes:
+                changed = changes[name](data.decode())
+                assert changed != data.decode(), f"{name} is as it was"
+                data = changed.encode()
+            new.writestr(name, data)
+    return out.getvalue()
+
+
+def test_an_equation_and_an_object_in_a_moved_group_are_placed_with_the_rest_of_it(viewer, page, made, fixture_path):
+    """
+    An equation's picture is in an AlternateContent's fallback and an embedded object's inside
+    its frame, and neither was taken into the slide's units with the group's other members, so
+    both were left where the group would be unmoved, apart from the diagram they belong to.
+    """
+    ns = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+    place = '<a:off x="{0}" y="1828800"/><a:ext cx="914400" cy="914400"/>'
+    pic = ('<p:pic><p:nvPicPr><p:cNvPr id="{0}" name="{1}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>'
+           '<a:blip r:embed="rId9"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm>{2}</a:xfrm>'
+           '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+    equation = (f'<mc:AlternateContent {ns}><mc:Choice Requires="a14"/><mc:Fallback>'
+                + pic.format(61, "Equation", place.format(5029200)) + '</mc:Fallback></mc:AlternateContent>')
+    held = (f'<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="62" name="Object"/><p:cNvGraphicFramePr/><p:nvPr/>'
+            f'</p:nvGraphicFramePr><p:xfrm>{place.format(6858000)}</p:xfrm><a:graphic><a:graphicData '
+            f'uri="http://schemas.openxmlformats.org/presentationml/2006/ole"><mc:AlternateContent {ns}>'
+            '<mc:Choice Requires="v"/><mc:Fallback><p:oleObj progId="Equation.3">'
+            + pic.format(63, "Object", place.format(6858000))
+            + '</p:oleObj></mc:Fallback></mc:AlternateContent></a:graphicData></a:graphic></p:graphicFrame>')
+    end = "</p:sp></p:grpSp></p:spTree>"
+    deck = rewritten(fixture_path("metafiles.pptx"), {
+        "ppt/slides/slide5.xml": lambda xml: xml.replace(end, "</p:sp>" + equation + held + "</p:grpSp></p:spTree>"),
+        "ppt/slides/_rels/slide5.xml.rels": lambda xml: xml.replace("</Relationships>",
+            '<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"'
+            ' Target="../media/image4.png"/></Relationships>'),
+    })
+    viewer("pptx.html", made("grouped.pptx", deck))
+    wait_for_deck(page, 5)
+    places = page.evaluate("""() => {
+        const s = document.querySelectorAll('#result .slide')[4], on = s.getBoundingClientRect();
+        return [...s.querySelectorAll('img')].map(i => { const at = i.getBoundingClientRect();
+            return [at.left - on.left - s.clientLeft, at.top - on.top - s.clientTop, at.width, at.height].map(Math.round); });
+    }""")
+    # The group is moved an inch down, and so is everything in it
+    assert places == [[528, 288, 96, 96], [720, 288, 96, 96]]
+
+
+def test_a_metafile_fills_a_frame_of_another_shape(viewer, page, made, fixture_path):
+    """PowerPoint stretches a picture to its frame. A WMF kept its own shape in the middle of it."""
+    deck = rewritten(fixture_path("metafiles.pptx"), {
+        "ppt/slides/slide1.xml": lambda xml: xml.replace('<a:ext cx="2743200" cy="1828800"/>',
+                                                         '<a:ext cx="2743200" cy="457200"/>', 1)})
+    viewer("pptx.html", made("stretched.pptx", deck))
+    wait_for_deck(page, 2)
+    page.wait_for_function(f"() => ({METAFILES_DRAWN})() === 3", timeout=15000)
+    img = page.query_selector("#result img[src^='data:image/svg+xml']")
+    img.scroll_into_view_if_needed()
+    shot = Image.open(io.BytesIO(img.screenshot())).convert("RGB")
+    for fx in (0.05, 0.5, 0.95):
+        assert near(shot.getpixel((int(shot.width * fx), shot.height // 2)), (70, 130, 180)), fx
+
+
 @pytest.mark.parametrize("withheld", ["metafile.mjs", "lib/emf/browser.mjs"])
 def test_a_metafile_keeps_its_box_where_the_engine_cannot_draw_it(viewer, page, withheld):
     """
@@ -942,7 +1008,201 @@ def test_a_pie_and_a_doughnut_are_drawn_with_their_names_and_colours(viewer, pag
     assert missing(page) == []
 
 
-@pytest.mark.parametrize("name", ["deck.pptx", "charted.pptx", "slices.pptx"])
+# ---------------------------------------------------------------------------
+# Bar charts: see the tenth change in docs/VENDORED.md
+# ---------------------------------------------------------------------------
+
+# Each chart's bars, by series, as [left, top, width, height], its categories in the order they
+# are drawn, from the left or from the top, its value axis's labels, the widest of its category
+# names and where its plot starts, and whether it has nv.d3's switch between side by side and
+# stacked. nv.d3 puts "nv-bar" on the rect of a column and on the g around the rect of a bar
+# across.
+BARS = """
+[...document.querySelectorAll("#result [id^='chart']")].map(chart => ({
+  across: chart.querySelector('.nv-multiBarHorizontalChart') !== null,
+  bars: [...chart.querySelectorAll('.nv-group')].map(g => [...g.querySelectorAll('.nv-bar rect, rect.nv-bar')]
+    .map(r => { const b = r.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round); })),
+  categories: [...chart.querySelectorAll('.nv-x .tick')]
+    .map(t => [t.getBoundingClientRect().top + t.getBoundingClientRect().left, t.textContent])
+    .sort((a, b) => a[0] - b[0]).map(t => t[1]),
+  values: [...chart.querySelectorAll('.nv-y .tick text')].map(t => t.textContent),
+  labels: [...chart.querySelectorAll('.nv-y text')].map(t => [t.textContent, t.getBoundingClientRect().top]),
+  names: Math.max(...[...chart.querySelectorAll('.nv-x .tick text')].map(t => t.getBoundingClientRect().width)),
+  plot: chart.querySelector('.nv-barsWrap').getBoundingClientRect().left - chart.getBoundingClientRect().left,
+  left: chart.getBoundingClientRect().left,
+  width: chart.getBoundingClientRect().width,
+  names_left: Math.min(...[...chart.querySelectorAll('.nv-x .tick text')].map(t => t.getBoundingClientRect().left))
+    - chart.getBoundingClientRect().left,
+  switch: chart.querySelectorAll('.nv-controlsWrap .nv-series').length,
+  legend: [...chart.querySelectorAll('.nv-legend-text')].map(t => t.textContent),
+}))"""
+
+
+def test_a_bar_chart_is_drawn_across_or_up_and_stacked_as_the_deck_says(viewer, page):
+    """
+    PPTXjs read a bar chart's series and nothing else of it, so bars across, stacked bars and
+    bars stacked to 100% all came out as columns side by side, under nv.d3's switch between
+    side by side and stacked. Each is now drawn as its deck says, without the switch. Bars
+    across list their first category at the foot, as PowerPoint does.
+    """
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    # nv.d3 eases each bar into place over 500 ms
+    page.wait_for_timeout(1000)
+    across, stacked, across_stacked, shares = page.evaluate(BARS)[:4]
+    assert [c["across"] for c in (across, stacked, across_stacked, shares)] == [True, False, True, False]
+    assert [c["switch"] for c in (across, stacked, across_stacked, shares)] == [0, 0, 0, 0]
+    assert across["categories"] == ["East", "South", "North"]
+    assert across_stacked["categories"] == ["East", "South", "North"]
+    assert stacked["categories"] == ["North", "South", "East"]
+
+    # Side by side: each category's two bars lie one beside the other
+    visits, calls = across["bars"]
+    assert len(visits) == len(calls) == 3
+    assert all(v[1] != c[1] for v, c in zip(visits, calls))
+    # Stacked: each category's two bars share a line, one running on from the other
+    visits, calls = stacked["bars"]
+    assert all(v[0] == c[0] and abs(v[1] - (c[1] + c[3])) <= 1 for v, c in zip(visits, calls))
+    visits, calls = across_stacked["bars"]
+    assert all(v[1] == c[1] and abs(c[0] - (v[0] + v[2])) <= 1 for v, c in zip(visits, calls))
+    # Stacked to 100%: every category is as tall as the axis's 100%
+    visits, calls = shares["bars"]
+    heights = [v[3] + c[3] for v, c in zip(visits, calls)]
+    assert max(heights) - min(heights) <= 1
+    assert shares["values"][-1] == "100%"
+    assert missing(page) == []
+
+
+def category_bars(chart):
+    """A bar chart's bars by category from the top, then by series: [[width, height], ...]."""
+    rows = sorted(zip(*chart["bars"]), key=lambda row: row[0][1])
+    return [[b[2:] for b in row] for row in rows]
+
+
+def test_a_stacked_chart_with_an_empty_cell_or_an_na_is_drawn_whole(viewer, page):
+    """
+    A cell left empty has no point in a series, so a later series came out shorter than the
+    others, and nv.d3 could not stack them: the whole chart was left out. Every series has a
+    point for each category, 0 where a cell is empty or #N/A, and the categories stay in order.
+    """
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    gaps = page.evaluate(BARS)[4]
+    assert gaps["across"] and gaps["categories"] == ["East", "South", "North"]
+    # Visits are 1, 2 and 3; Calls are 3, empty and #N/A, for North, South and East
+    east, south, north = category_bars(gaps)
+    assert [bar[0] > 0 for bar in east] == [True, False]
+    assert [bar[0] > 0 for bar in south] == [True, False]
+    assert [bar[0] > 0 for bar in north] == [True, True]
+    assert east[0][0] > south[0][0] > north[0][0] > 0
+    assert missing(page) == []
+
+
+def test_a_chart_stacked_to_100_divides_by_the_absolute_values(viewer, page):
+    """3 and -1 are 75% and -25% of a category, not 150% and -50% of the 2 they add up to."""
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    negative = page.evaluate(BARS)[5]
+    up, down = negative["bars"]
+    # The pixels to a percent, from the value axis's labels, which reach from -75% to 75%
+    labels = sorted((float(text.rstrip("%")), y) for text, y in negative["labels"] if text)
+    assert [value for value, _ in labels] == [-75, 0, 75]
+    per_percent = (labels[0][1] - labels[-1][1]) / 150
+    shares = [[round(b[3] / per_percent) for b in series] for series in (up, down)]
+    # Gain is 3 and -1, Loss is 1 and -3, None is 0 and 0, from the left
+    assert shares == [[75, 25, 0], [25, 75, 0]]
+    assert max(abs(float(v.rstrip("%"))) for v in negative["values"]) <= 100
+    assert missing(page) == []
+
+
+def test_bars_across_leave_room_for_long_names(viewer, page):
+    """The names of bars across came out cut off at the left: "Research and development" was "velopment"."""
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    long = page.evaluate(BARS)[6]
+    assert long["names"] > 120
+    assert long["names_left"] >= 0
+    assert long["plot"] >= long["names"]
+    assert missing(page) == []
+
+
+def test_an_ampersand_in_a_bar_charts_names_is_drawn_as_one(viewer, page):
+    """The XML's own spelling was drawn: "Research & development" was "Research &amp; development"."""
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    long = page.evaluate(BARS)[6]
+    assert long["categories"] == ["General and administrative", "Sales and marketing", "Research & development"]
+    assert long["legend"] == ["Budget", "Spent & owed"]
+    assert missing(page) == []
+
+
+@pytest.mark.parametrize("fixture, name, slides, mark", [
+    ("bars.pptx", "Spent &amp; owed", 9, ".nv-series-1 .nv-bar"),
+    ("bars.pptx", "Research &amp; development", 9, ".nv-series-1 .nv-bar:last-child"),
+    ("slices.pptx", "Plant &amp; Machines", 2, ".nv-slice"),
+])
+def test_a_charts_names_are_text_in_the_box_a_tapped_point_opens(viewer, page, made, fixture_path, fixture, name, slides, mark):
+    """
+    nv.d3 writes a point's names into its box as HTML, so a name in a crafted deck could put
+    markup over the page, and a style of its own hid every slide.
+    """
+    with zipfile.ZipFile(fixture_path(fixture)) as deck:
+        part = next(n for n in deck.namelist() if n.startswith("ppt/charts/chart") and name in deck.read(n).decode())
+    crafted = "R&amp;D &lt;style&gt;.slide{display:none!important}&lt;/style&gt;"
+    viewer("pptx.html", made("crafted.pptx", rewritten(fixture_path(fixture), {part: lambda xml: xml.replace(name, crafted)})))
+    wait_for_deck(page, slides)
+    page.wait_for_timeout(1000)
+    chart = page.locator("#result [id^='chart']").nth(6 if fixture == "bars.pptx" else 1)
+    chart.scroll_into_view_if_needed()
+    # The first category of bars across is the last bar, at the foot
+    chart.locator(mark).first.dispatch_event("mouseover")
+    page.wait_for_function("() => [...document.querySelectorAll('.nvtooltip')].some(t => t.textContent.includes('R&D <style>'))",
+                           timeout=5000)
+    assert page.evaluate("() => document.querySelectorAll('.nvtooltip style').length") == 0
+    assert page.locator("#result .slide").first.evaluate("s => getComputedStyle(s).display") != "none"
+
+
+def test_a_narrow_chart_with_a_long_name_keeps_its_bars_and_cuts_the_name_short(viewer, page):
+    """
+    A name of 79 characters took all of a chart 4 inches wide, and no bar was drawn. The margin
+    now stops at half the chart's width, and a name too long for the room left ends in an ellipsis.
+    """
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    narrow = page.evaluate(BARS)[8]
+    assert narrow["across"]
+    drawn = [bar for series in narrow["bars"] for bar in series]
+    assert len(drawn) == 4 and all(bar[2] > 0 and bar[3] > 0 for bar in drawn)
+    # Every bar lies inside the chart, which the margin would push them out of
+    assert all(narrow["left"] <= bar[0] and bar[0] + bar[2] <= narrow["left"] + narrow["width"] + 1
+               for bar in drawn)
+    assert narrow["plot"] <= narrow["width"] / 2 + 1
+    names = [name for name in narrow["categories"] if name != "Sales"]
+    assert len(names) == 1 and names[0].endswith("\u2026") and len(names[0]) < 79
+    assert narrow["names_left"] >= 0 and narrow["names"] <= narrow["plot"]
+    assert missing(page) == []
+
+
+def test_bars_across_over_dates_in_reverse_list_the_first_date_at_the_top(viewer, page):
+    """A reversed date axis is c:dateAx, where a reversed category axis is c:catAx."""
+    viewer("pptx.html", "bars.pptx")
+    wait_for_deck(page, 9)
+    page.wait_for_timeout(1000)
+    reverse = page.evaluate(BARS)[7]
+    assert reverse["across"]
+    assert reverse["categories"] == sorted(reverse["categories"])
+    visits = sorted(reverse["bars"][0], key=lambda b: b[1])
+    # Visits are 1, 3 and 2 from the first date, drawn from the top
+    assert [round(b[2] / visits[0][2], 1) for b in visits] == [1.0, 3.0, 2.0]
+    assert missing(page) == []
+
+
+@pytest.mark.parametrize("name", ["deck.pptx", "charted.pptx", "slices.pptx", "bars.pptx"])
 def test_a_deck_drawn_whole_has_no_box(viewer, page, name):
     """A box goes only where something is missing: none on a deck whose pictures and chart draw."""
     viewer("pptx.html", name)
