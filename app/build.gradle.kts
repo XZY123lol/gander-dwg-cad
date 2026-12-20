@@ -6,6 +6,8 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+val jsMinifier by configurations.creating
+
 android {
     namespace = "com.arjun.gander"
     compileSdk = 36
@@ -193,9 +195,50 @@ val buildDwgWasm = tasks.register<Exec>("buildDwgWasm") {
         "--out-name", "gander_dwg"
     )
 }
-android.sourceSets.getByName("main").assets.srcDir(dwgWasmOutput)
-tasks.named("preBuild").configure {
+val viewerAssetsOutput = layout.buildDirectory.dir("generated/viewer-assets")
+val prepareViewerAssets = tasks.register("prepareViewerAssets") {
+    description = "Copies viewer assets and minifies app-owned JavaScript for the APK."
     dependsOn(buildDwgWasm)
+    inputs.dir(file("src/main/assets"))
+    inputs.dir(dwgWasmOutput)
+    outputs.dir(viewerAssetsOutput)
+    doLast {
+        val output = viewerAssetsOutput.get().asFile
+        project.delete(output)
+        project.copy {
+            from("src/main/assets")
+            into(output)
+        }
+        project.copy {
+            from(dwgWasmOutput)
+            into(output)
+        }
+        listOf(
+            "viewer/app.js",
+            "viewer/docx-pages.js",
+            "viewer/drawing-dxf.js",
+            "viewer/xlsx-styles.js"
+        ).forEach { relativePath ->
+            val input = file("src/main/assets/$relativePath")
+            val target = output.resolve(relativePath)
+            target.parentFile.mkdirs()
+            project.javaexec {
+                classpath = jsMinifier
+                mainClass.set("com.google.javascript.jscomp.CommandLineRunner")
+                args(
+                    "--js", input.absolutePath,
+                    "--js_output_file", target.absolutePath,
+                    "--compilation_level", "SIMPLE",
+                    "--language_in", "ECMASCRIPT_NEXT",
+                    "--language_out", "ECMASCRIPT_NEXT"
+                )
+            }
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.setSrcDirs(listOf(viewerAssetsOutput))
+tasks.named("preBuild").configure {
+    dependsOn(prepareViewerAssets)
 }
 
 // Requesting nothing is the whole promise, but permissions arrive transitively: Media3 contributes
@@ -302,6 +345,7 @@ androidComponents.onVariants { variant ->
 }
 
 dependencies {
+    jsMinifier("com.google.javascript:closure-compiler:v20240317")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("com.google.android.material:material:1.14.0")
