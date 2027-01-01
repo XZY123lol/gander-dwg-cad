@@ -22,6 +22,10 @@ jobs:
       options: --ipc=host
     steps:
       - uses: actions/checkout@v7
+      - name: Install native build tools
+        run: |
+          apt-get update
+          apt-get install -y build-essential
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
