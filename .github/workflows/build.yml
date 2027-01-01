@@ -1,145 +1,101 @@
 name: Build
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'update/gander-2.16-*']
+    tags: ['v*']
   pull_request:
 
-# Reading the repo is all any job does, so a compromised step can't write to it
 permissions:
   contents: read
 
-# A second push to a branch supersedes the first; there is no reason to keep
-# building the commit nobody is looking at any more.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # The viewer pages are half the hand-written code and none of it is Kotlin,
-  # so they are tested in a real browser rather than on a device. Runs beside
-  # the Android jobs, not after them: neither needs the other's output. A page
-  # load a test is about 16 minutes one after another, so six machines share them.
   viewer:
     runs-on: ubuntu-latest
-    strategy:
-      # A failure in one share says nothing about the others
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
-    # The image scripts/test-viewer-visual.sh uses, so the reference screenshots
-    # are compared under the Chromium and the fonts they were made with rather
-    # than whatever the runner image carries this month. The browser is in it.
     container:
       image: mcr.microsoft.com/playwright/python:v1.62.0-noble
       options: --ipc=host
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --version 0.15.2 --locked
+      - name: Build DWG WebAssembly module for browser tests
+        run: |
+          wasm-pack build dwg-wasm --target web --release --out-dir ../app/src/main/assets/viewer --out-name gander_dwg
+          test -s app/src/main/assets/viewer/gander_dwg.js
+          test -s app/src/main/assets/viewer/gander_dwg_bg.wasm
+      - name: Generate native DWG test fixture
+        run: cargo run --manifest-path dwg-wasm/Cargo.toml --example make_test_dwg -- tests/fixtures/files/native.dwg
+      - name: Download independent AutoCAD DWG sample
+        run: |
+          mkdir -p tests/fixtures/files
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/nextgis/dwg_samples/ff05d5a89ce123da511ed93c5fe5e6df85e02ab8/arc_2013.dwg --output tests/fixtures/files/arc_2013.dwg
+          test "$(wc -c < tests/fixtures/files/arc_2013.dwg)" -gt 1000
+      - name: Install viewer test dependencies
         run: pip install -r tests/viewer/requirements.txt
-
-      # Including the reference screenshots, which only run on Linux: text
-      # rasterises differently on macOS, so this is the one place they mean
-      # anything. See tests/viewer/goldens/README.md.
       - name: Viewer tests
-        run: pytest tests/viewer -q --shard ${{ matrix.shard }}/6
-
-      # The rendered page beside the golden it failed against, and the
-      # difference between them. Nothing to look at unless something broke.
+        run: pytest tests/viewer -q
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: gander-viewer-screenshots-${{ matrix.shard }}
+          name: gander-viewer-screenshots
           path: tests/viewer/goldens/*.png
           retention-days: 7
 
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      # The wrapper jar is a binary that runs before any of this repo's own
-      # code does, and pull requests arrive from forks. This checks it is one
-      # Gradle published rather than one somebody edited.
       - uses: gradle/actions/wrapper-validation@v6
-
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-
-      # The MIT-licensed cache. Version 6's default is a closed-source Gradle component under
-      # Gradle's Terms of Use.
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --version 0.15.2 --locked
+      - name: Rust formatting
+        run: cargo fmt --manifest-path dwg-wasm/Cargo.toml -- --check
+      - name: DWG parser tests
+        run: cargo test --manifest-path dwg-wasm/Cargo.toml
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
-
-      # Robolectric fetches its Android jars from Maven as the tests run, outside the cache
-      # above, and a refused download fails every test of a class.
-      - uses: actions/cache@v6
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
-          restore-keys: robolectric-
-
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
-
-      # The Kotlin style .editorconfig sets, so a change in another style is caught here
-      - name: Kotlin style
-        run: ./gradlew ktlintCheck
-
-      # Against app/lint-baseline.xml, so the issues already there stay visible
-      # in the report without blocking anything, and a new one fails the build.
-      - name: Lint
-        run: ./gradlew lintDebug
-
-      # Only on failure, and only the reports: the HTML test report says which
-      # assertion went and with what, which a log tail does not.
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: gander-reports
-          path: app/build/reports/
-          retention-days: 7
-
-  # Beside the tests rather than after them, since R8 alone takes over a minute
-  apk:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: gradle/actions/wrapper-validation@v6
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      # Read only, since the jobs share one cache entry and the first to finish writes it:
-      # written here, it would lack what the tests and lint need.
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-provider: basic
-          cache-read-only: true
-
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
-
-      # Also builds the release merged manifest, which is the one that actually
-      # ships, so checkReleasePermissions guards it too. Unsigned without a keystore.
-      - name: Build release APK
-        run: ./gradlew assembleRelease
-
-      # Printed into the log so a tester handed the artifact link can confirm the
-      # file they unzipped is the one this run produced, rather than taking it on
-      # trust. GitHub rewraps artifacts in its own zip, so the hash is of the APK
-      # inside, not of the download.
-      - name: Checksum the debug APK
-        run: shasum -a 256 app/build/outputs/apk/debug/*.apk
-
+      - name: Restore release signing key when configured
+        env:
+          GANDER_KEYSTORE_BASE64: ${{ secrets.GANDER_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$GANDER_KEYSTORE_BASE64" ]; then
+            mkdir -p keystore
+            printf '%s' "$GANDER_KEYSTORE_BASE64" | base64 --decode > keystore/gander.jks
+            chmod 600 keystore/gander.jks
+          else
+            echo "Signing key not configured; CI release APKs will be unsigned."
+          fi
+      - name: Run checks and build both install variants
+        env:
+          ORG_GRADLE_PROJECT_GANDER_STORE_PASSWORD: ${{ secrets.GANDER_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_GANDER_KEY_PASSWORD: ${{ secrets.GANDER_KEY_PASSWORD }}
+        run: ./gradlew testDebugUnitTest ktlintCheck lintDebug assembleReplaceOriginalRelease assembleParallelRelease
+      - name: Check APKs and DWG WebAssembly payload
+        run: |
+          find app/build/outputs/apk -name '*.apk' -print -exec shasum -a 256 {} \;
+          for apk in app/build/outputs/apk/*/release/*.apk; do
+            unzip -l "$apk" | grep -q 'assets/viewer/gander_dwg_bg.wasm'
+          done
       - uses: actions/upload-artifact@v7
         with:
-          name: gander-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: gander-2.16-apks
+          path: app/build/outputs/apk/*/release/*.apk
+          if-no-files-found: error
+          retention-days: 30

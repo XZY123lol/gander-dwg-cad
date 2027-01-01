@@ -97,25 +97,30 @@ function vwDrawStart() {
   vwDrawCanvas.setAttribute("data-state", "loading");
   vwFetchDoc("buffer")
     .then(function (buffer) {
-      var sketch;
-      try {
-        sketch = vwDxfRead(vwDxfDecode(new Uint8Array(buffer)), vwMostForMemory(VW_DRAW_POINTS_PER_GB));
-      } catch (e) {
-        if (e && e.tooMany) {
-          throw vwDxfProblem("This drawing is too large to show",
-            "It has more lines and curves than Gander can draw on a phone with this much memory.");
+      var source = vwExt === "dwg"
+        ? vwDwgRead(buffer)
+        : Promise.resolve(vwDxfDecode(new Uint8Array(buffer)));
+      return source.then(function (text) {
+        var sketch;
+        try {
+          sketch = vwDxfRead(text, vwMostForMemory(VW_DRAW_POINTS_PER_GB));
+        } catch (e) {
+          if (e && e.tooMany) {
+            throw vwDxfProblem("This drawing is too large to show",
+              "It has more lines and curves than Gander can draw on a phone with this much memory.");
+          }
+          throw e;
         }
-        throw e;
-      }
-      vwDrawPrepare(sketch);
-      if (!vwDrawn.any) throw vwDrawNothing(sketch);
-      vwDrawDescribe(sketch);
-      vwDrawResize();
-      vwDrawFit();
-      vwDrawFrame();
-      vwDrawCanvas.setAttribute("data-count", String(sketch.count));
-      vwDrawCanvas.setAttribute("data-state", "drawn");
-      vwStatusDone();
+        vwDrawPrepare(sketch);
+        if (!vwDrawn.any) throw vwDrawNothing(sketch);
+        vwDrawDescribe(sketch);
+        vwDrawResize();
+        vwDrawFit();
+        vwDrawFrame();
+        vwDrawCanvas.setAttribute("data-count", String(sketch.count));
+        vwDrawCanvas.setAttribute("data-state", "drawn");
+        vwStatusDone();
+      });
     })
     .catch(function (e) {
       vwDrawFail(e.title || "Could not open this drawing", String(e.message || e));

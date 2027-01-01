@@ -28,6 +28,7 @@ commit.
 | `purify.min.js` | DOMPurify | 3.4.17 | Apache-2.0 or MPL-2.0 dual | https://github.com/cure53/DOMPurify |
 | `katex/katex.min.js`, `katex/katex.min.css` | KaTeX | 0.19.1 | MIT | https://github.com/KaTeX/KaTeX |
 | `katex/fonts/` (12 of 20 files) | KaTeX fonts | 0.19.1 | SIL OFL 1.1 | https://github.com/KaTeX/katex-fonts |
+| `build/generated/dwg-wasm/gander_dwg_bg.wasm` | acadrust DWG/DXF parser, compiled to WebAssembly | 0.6.9 | MPL-2.0; ACadSharp-derived DWG code under MIT | https://github.com/hakanaktt/acadrust |
 | `pptx/pptxjs.js` | PPTXjs | 1.21.1, with twelve changes (below) | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/filereader.js` | FileReader.js (PPTXjs bundle) | 0.99 | MIT | https://github.com/meshesha/PPTXjs |
 | `pptx/jquery.min.js` | jQuery | 1.11.3 | MIT | https://github.com/jquery/jquery |

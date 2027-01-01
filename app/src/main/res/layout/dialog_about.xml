@@ -121,6 +121,19 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/aboutDwgCredit"
+            style="@style/Widget.Gander.About.Row">
+
+            <TextView
+                style="@style/Widget.Gander.About.Row.Title"
+                android:text="@string/about_dwg_credit" />
+
+            <TextView
+                style="@style/Widget.Gander.About.Row.Subtitle"
+                android:text="@string/about_dwg_credit_detail" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/aboutLicences"
             style="@style/Widget.Gander.About.Row">
 

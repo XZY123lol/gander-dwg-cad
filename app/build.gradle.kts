@@ -6,6 +6,8 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+val jsMinifier by configurations.creating
+
 android {
     namespace = "com.arjun.gander"
     compileSdk = 36
@@ -16,6 +18,7 @@ android {
         targetSdk = 36
         versionCode = 53
         versionName = "2.16"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // A device test that hangs blocks the whole nightly run behind it, and
@@ -43,6 +46,19 @@ android {
                 keyAlias = "gander"
                 keyPassword = keyPass
             }
+        }
+    }
+
+    flavorDimensions += "install"
+    productFlavors {
+        create("replaceOriginal") {
+            dimension = "install"
+            manifestPlaceholders["appLabel"] = "@string/app_name"
+        }
+        create("parallel") {
+            dimension = "install"
+            applicationIdSuffix = ".dwg"
+            manifestPlaceholders["appLabel"] = "Gander DWG"
         }
     }
 
@@ -167,6 +183,73 @@ android {
     }
 }
 
+// The DWG reader is a small Rust/WebAssembly module. Its generated files live under build/ and
+// are packaged as ordinary local assets; the APK does not need native ABI splits.
+val dwgWasmCrate = rootProject.file("dwg-wasm")
+val dwgWasmOutput = layout.buildDirectory.dir("generated/dwg-wasm")
+val buildDwgWasm = tasks.register<Exec>("buildDwgWasm") {
+    description = "Builds Gander's offline DWG reader for Android WebView."
+    inputs.files(fileTree(dwgWasmCrate) {
+        exclude("target/**")
+    })
+    outputs.dir(dwgWasmOutput)
+    doFirst {
+        dwgWasmOutput.get().asFile.mkdirs()
+    }
+    workingDir(rootProject.projectDir)
+    commandLine(
+        "wasm-pack", "build", dwgWasmCrate.absolutePath,
+        "--target", "web", "--release",
+        "--out-dir", dwgWasmOutput.get().asFile.resolve("viewer").absolutePath,
+        "--out-name", "gander_dwg"
+    )
+}
+val viewerAssetsOutput = layout.buildDirectory.dir("generated/viewer-assets")
+val prepareViewerAssets = tasks.register("prepareViewerAssets") {
+    description = "Copies viewer assets and minifies app-owned JavaScript for the APK."
+    dependsOn(buildDwgWasm)
+    inputs.dir(file("src/main/assets"))
+    inputs.dir(dwgWasmOutput)
+    outputs.dir(viewerAssetsOutput)
+    doLast {
+        val output = viewerAssetsOutput.get().asFile
+        project.delete(output)
+        project.copy {
+            from("src/main/assets")
+            into(output)
+        }
+        project.copy {
+            from(dwgWasmOutput)
+            into(output)
+        }
+        listOf(
+            "viewer/app.js",
+            "viewer/docx-pages.js",
+            "viewer/drawing-dxf.js",
+            "viewer/xlsx-styles.js"
+        ).forEach { relativePath ->
+            val input = file("src/main/assets/$relativePath")
+            val target = output.resolve(relativePath)
+            target.parentFile.mkdirs()
+            project.javaexec {
+                classpath = jsMinifier
+                mainClass.set("com.google.javascript.jscomp.CommandLineRunner")
+                args(
+                    "--js", input.absolutePath,
+                    "--js_output_file", target.absolutePath,
+                    "--compilation_level", "SIMPLE",
+                    "--language_in", "ECMASCRIPT_NEXT",
+                    "--language_out", "ECMASCRIPT_NEXT"
+                )
+            }
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.setSrcDirs(listOf(viewerAssetsOutput))
+tasks.named("preBuild").configure {
+    dependsOn(prepareViewerAssets)
+}
+
 // Requesting nothing is the whole promise, but permissions arrive transitively: Media3 contributes
 // ACCESS_NETWORK_STATE, stripped in the manifest. Naming one permission there does not stop the next
 // dependency bump adding another, and that would surface in the store listing rather than the build.
@@ -271,6 +354,7 @@ androidComponents.onVariants { variant ->
 }
 
 dependencies {
+    jsMinifier("com.google.javascript:closure-compiler:v20240317")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("com.google.android.material:material:1.14.0")
